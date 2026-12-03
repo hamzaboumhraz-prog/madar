@@ -1,0 +1,11 @@
+{
+  "appId": "com.hamza.madar",
+  "appName": "Madar",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "LocalNotifications": { "smallIcon": "ic_stat_madar", "iconColor": "#FF9500" },
+    "BackgroundRunner": { "label": "com.hamza.madar.heartbeat", "src": "runner.js", "event": "heartbeat", "repeat": true, "interval": 30, "autoStart": true }
+  }
+}

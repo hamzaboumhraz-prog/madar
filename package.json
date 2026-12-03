@@ -1,0 +1,21 @@
+{
+  "name": "madar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Madar: a personal life system with a proactive Claude secretary",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "8.0.0",
+    "@capacitor/android": "9.0.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/background-runner": "4.1.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}
