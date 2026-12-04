@@ -119,10 +119,26 @@ textarea.f{min-height:120px;resize:vertical;line-height:1.5}
 .tog.on{background:var(--green)}.tog.on::after{transform:translateX(20px)}
 /* talk */
 .talk{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px}
-.orb{width:148px;height:148px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:radial-gradient(circle at 35% 30%,#FFC069,#FF9500 55%,#E0700A);box-shadow:0 18px 50px rgba(255,149,0,.35);transition:transform .3s cubic-bezier(.3,1.4,.6,1)}
+.orb{position:relative;width:148px;height:148px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:radial-gradient(circle at 35% 30%,#FFC069,#FF9500 55%,#E0700A);box-shadow:0 18px 50px rgba(255,149,0,.35);transition:transform .3s cubic-bezier(.3,1.4,.6,1)}
 .orb.listening{background:radial-gradient(circle at 35% 30%,#FF8A80,#FF3B30 60%,#C62828);animation:pulse 1.3s ease-in-out infinite}
 .orb.thinking{background:radial-gradient(circle at 35% 30%,#9FC3FF,#0A84FF 60%,#0060DF);animation:breathe 1.6s ease-in-out infinite}
 .orb.speaking{background:radial-gradient(circle at 35% 30%,#C7A2FF,#BF5AF2 60%,#8E2DE2);animation:breathe .9s ease-in-out infinite}
+.orb.starting{background:radial-gradient(circle at 35% 30%,#D1D1D6,#8E8E93 60%,#636366);box-shadow:none}
+.orb.listening::before,.orb.listening::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:3px solid rgba(255,59,48,.55);animation:ring 1.8s ease-out infinite;pointer-events:none}
+.orb.listening::after{animation-delay:.9s}
+@keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(1.55);opacity:0}}
+.bars{display:flex;gap:6px;align-items:center;height:56px}.bars i{display:block;width:7px;border-radius:4px;background:#fff;animation:bar 1s ease-in-out infinite}
+.bars i:nth-child(1){animation-delay:-.2s}.bars i:nth-child(2){animation-delay:-.5s}.bars i:nth-child(3){animation-delay:0s}.bars i:nth-child(4){animation-delay:-.7s}.bars i:nth-child(5){animation-delay:-.35s}
+@keyframes bar{0%,100%{height:12px}50%{height:50px}}
+.dots{display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;background:#fff;animation:dot 1.2s ease-in-out infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
+.recpill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.recpill{background:rgba(255,59,48,.14);color:var(--red)}.recpill::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--red);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.ttl{font-size:24px;font-weight:700;letter-spacing:-.4px;text-align:center}
+.heard{width:100%;min-height:96px;position:relative}.heard .live{text-align:start;font-size:18px;min-height:56px;max-width:none;padding-right:34px}
+.live.ph{color:var(--sec)}
+.xbtn{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;background:var(--card2,rgba(120,120,128,.16));color:var(--sec);display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1}
 @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 .live{min-height:48px;font-size:19px;line-height:1.45;text-align:center;max-width:92%;color:var(--ink)}
 .reply{font-size:18px;line-height:1.5}
@@ -356,6 +372,7 @@ function runAction(a){const g=a.args||{};
 function profileText(){const p=S.docs.profile;return(p&&p.summary)||st().about||''}
 function convo(){return arr((S.docs.convo||{}).turns)}
 function saveConvo(q,reply,done){const t=convo().concat([{role:'user',text:q,at:Date.now()},{role:'madar',text:reply,done:done||[],at:Date.now()}]).slice(-80);put('convo',{kind:'convo',turns:t})}
+function talkListen(mode){voiceStart('talk',x=>{if(x)talkSend(x,mode);else if(S.talk&&S.talk.status==='idle')toast('I didn’t catch anything. Tap and try again.')})}
 async function talkSend(text,mode){text=String(text||'').trim();if(!text)return;if(!S.sample){open({t:'setup'});return}
  const T=S.talk;T.status='thinking';T.heard=text;T.last=null;T.typing=false;paint();
  const conv=convo().slice(-8).map(x=>(x.role==='user'?'User: ':'Madar: ')+x.text).join('\n');
@@ -365,7 +382,7 @@ async function talkSend(text,mode){text=String(text||'').trim();if(!text)return;
  const reply=String(v.reply||'');T.last={q:text,reply,done,lang:v.lang||'en',hat:v.hat||'assistant',canUndo:done.some(d=>!d.links)};
  saveConvo(text,reply,done.map(d=>d.text));
  T.status='speaking';paint();await speak(reply,v.lang);if(T.status==='speaking')T.status='idle';paint();
- if(v.expectsAnswer&&st().autoListen!==false&&top()&&top().t==='talk'&&T.status==='idle')voiceStart('talk',x=>talkSend(x))}
+ if(v.expectsAnswer&&st().autoListen!==false&&S.talk===T&&top()&&top().t==='talk'&&T.status==='idle')talkListen()}
 function phoneOf(n,p){if(p&&String(p).replace(/[^0-9+]/g,'').length>5)return String(p).replace(/[^0-9+]/g,'');const q=String(n||'').toLowerCase().trim();if(!q)return'';const m=(st().people||[]).find(x=>String(x.name).toLowerCase()===q)||(st().people||[]).find(x=>String(x.name).toLowerCase().includes(q)||q.includes(String(x.name).toLowerCase()));return m&&m.phone?String(m.phone).replace(/[^0-9+]/g,''):''}
 function undoAll(){const u=UNDO.slice().reverse();UNDO=[];u.forEach(x=>{if(x.before)put(x.id,x.before);else del(x.id)});toast('Undone')}
 
@@ -373,29 +390,33 @@ function undoAll(){const u=UNDO.slice().reverse();UNDO=[];u.forEach(x=>{if(x.bef
    so Madar restarts it at once and stitches the pieces together. */
 const V={on:false,stopping:false,buf:'',part:'',field:null,onDone:null,since:0,ended:0,heard:0,waitFinal:false,starting:false,finalWait:null};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function voiceLive(){const n=document.getElementById('vlive');if(!n)return;const t=(V.buf+' '+V.part).trim();n.textContent=t||'Listening…'}
+function voiceLive(){const n=document.getElementById('vlive');if(!n)return;const t=(V.buf+' '+V.part).trim();n.textContent=t||'Start speaking…';try{n.classList.toggle('ph',!t)}catch(e){}}
+const buzz=ms=>{if(MSYS)MSYS.buzz({ms:ms||30}).catch(()=>{})};
+const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000));return Math.floor(t/60)+':'+pad(t%60)};
 function commitPart(){if(V.part){V.buf=(V.buf?V.buf+' ':'')+V.part;V.part=''}}
 async function srStart(){if(!V.on||V.starting)return;V.starting=true;V.waitFinal=false;V.since=Date.now();
  try{await SR.start({language:st().lang||'ar-MA',maxResults:1,partialResults:true,popup:false})}catch(e){}finally{V.starting=false}}
 function voiceListeners(){if(!SR||V.ready)return;V.ready=true;
  try{SR.addListener('partialResults',d=>{const m=((d&&d.matches)||[])[0]||'';
-  if(V.stopping){if(m)V.part=m;if(V.finalWait)V.finalWait();return}
+  if(V.clearing)return;if(V.stopping){if(m)V.part=m;if(V.finalWait)V.finalWait();return}
   if(!V.on)return;if(m)V.part=m;V.heard=Date.now();voiceLive();
   if(V.waitFinal){V.waitFinal=false;commitPart();srStart()}})}catch(e){}
- try{SR.addListener('listeningState',d=>{if(!V.on||!d)return;if(d.status==='started')V.heard=Date.now();if(d.status==='stopped'){V.waitFinal=true;V.ended=Date.now()}})}catch(e){}}
-async function voiceLoop(){while(V.on){await sleep(600);if(!V.on||V.starting)continue;
+ try{SR.addListener('listeningState',d=>{if(!V.on||!d||V.clearing)return;if(d.status==='started')V.heard=Date.now();if(d.status==='stopped'){V.waitFinal=true;V.ended=Date.now()}})}catch(e){}}
+async function voiceLoop(){while(V.on){await sleep(600);const tm=document.getElementById('vtime');if(tm)tm.textContent=mmss(Date.now()-V.t0);if(!V.on||V.starting||V.clearing)continue;
  if(Date.now()-V.heard>90000){toast('Stopped listening after a long silence');voiceStop();break}
  let l=true;try{l=!!(await SR.isListening()).listening}catch(e){}if(!V.on)break;
  if(!l&&Date.now()-V.since>800&&(!V.waitFinal||Date.now()-V.ended>1500)){commitPart();voiceLive();srStart()}}}
 async function voiceStart(field,onDone){if(!SR){toast('Voice isn’t available on this phone');return}if(V.on||V.stopping)return;
- try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted'){p=await SR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Microphone not allowed');return}}}catch(e){}
+ const talk=S.talk&&field==='talk';if(talk){S.talk.status='starting';S.talk.last=null;paint()}
+ try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted'){p=await SR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Microphone not allowed');if(talk){S.talk.status='idle';paint()}return}}}catch(e){}
  voiceListeners();if(TTS)TTS.stop().catch(()=>{});
- Object.assign(V,{on:true,buf:'',part:'',field,onDone:onDone||null,heard:Date.now(),waitFinal:false});
- S.mic='listening';S.micF=field;if(S.talk&&field==='talk')S.talk.status='listening';paint();srStart();voiceLoop()}
+ Object.assign(V,{on:true,buf:'',part:'',field,onDone:onDone||null,heard:Date.now(),waitFinal:false,clearing:false,t0:Date.now()});
+ S.mic='listening';S.micF=field;await srStart();if(!V.on)return;V.t0=Date.now();if(talk&&S.talk)S.talk.status='listening';buzz(35);paint();voiceLoop()}
+async function voiceClear(){V.buf='';V.part='';voiceLive();if(!V.on)return;V.clearing=true;try{await SR.stop()}catch(e){}await sleep(700);V.part='';V.waitFinal=false;V.clearing=false;voiceLive();if(V.on)srStart()}
 async function voiceStop(){if(!V.on)return;let l=false;try{l=!!(await SR.isListening()).listening}catch(e){}
  const wait=l||V.waitFinal;V.on=false;V.stopping=true;try{await SR.stop()}catch(e){}
  if(wait)await new Promise(r=>{V.finalWait=r;setTimeout(r,1300)});
- V.finalWait=null;V.stopping=false;commitPart();S.mic='idle';const t=V.buf.trim(),cb=V.onDone,f=V.field;V.buf='';V.part='';
+ V.finalWait=null;V.stopping=false;commitPart();S.mic='idle';buzz(20);const t=V.buf.trim(),cb=V.onDone,f=V.field;V.buf='';V.part='';
  if(S.talk&&f==='talk')S.talk.status='idle';paint();if(cb)cb(t)}
 function micStart(field){if(V.on){voiceStop();return}if(field==='dump'){voiceStart('dump',t=>{if(t&&S.intake){S.intake.dump=(S.intake.dump?S.intake.dump+' ':'')+t;saveIntakeDraft();paint()}});return}voiceStart(field,t=>{if(!t)return;const x=top();if(!x||!x.d)return;const cur=String(x.d[field]||'');x.d[field]=cur?cur+' '+t:t;paint()})}
 /* Madar speaks back, in the language of the reply */
@@ -408,7 +429,7 @@ async function speak(text,lang){if(!TTS||st().mute||!text)return;const l=lang===
 /* actions */
 const ACT={
  go:d=>{S.view=d.v;S.sheets=[];paint();scrollTo(0,0)},
- close:()=>{if(V.on){V.onDone=null;voiceStop()}if(TTS&&S.talk&&S.talk.status==='speaking'){TTS.stop().catch(()=>{});S.talk.status='idle'}S.sheets.pop();paint()},
+ close:()=>{if(V.on){V.onDone=null;voiceStop()}const wasTalk=top()&&top().t==='talk';if(wasTalk){if(TTS)TTS.stop().catch(()=>{});S.talk=null}S.sheets.pop();paint()},
  sheet:d=>open({t:d.s,id:d.id||null}),
  done:d=>complete(d.id),
  edit:d=>{const t=S.docs[d.id];if(t)open({t:'item',id:t.id,d:{...clone(t),parsed:true,body:t.body||''}})},
@@ -468,8 +489,13 @@ const ACT={
  agent:async()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Ask or tell Madar something');return}
   const v=await ai('agent',PROMPT.agent(x,s.d.mode||'assistant'),'default');if(!v)return;UNDO=[];const done=arr(v.actions).slice(0,12).map(a=>{try{return runAction(a)}catch(e){return null}}).filter(Boolean).map(r=>typeof r==='string'?{text:r}:r);
   s.d.log=[{q:x,reply:String(v.reply||''),done}].concat(s.d.log||[]).slice(0,4);s.d.text='';s.d.canUndo=done.some(d=>!d.links);paint()},
- talkTap:()=>{const T=S.talk;if(V.on){voiceStop();return}if(T.status==='speaking'){if(TTS)TTS.stop().catch(()=>{});T.status='idle';paint();return}if(T.status==='thinking')return;voiceStart('talk',x=>talkSend(x))},
- talkGo:()=>{open({t:'talk'});if(!S.sample){open({t:'setup'});return}const T=S.talk;if(!V.on&&T.status!=='thinking')voiceStart('talk',x=>talkSend(x))},
+ talkTap:()=>{const T=S.talk;if(T.status==='starting'||T.status==='thinking')return;if(V.on){voiceStop();return}if(T.status==='speaking'){if(TTS)TTS.stop().catch(()=>{});T.status='idle';paint();return}talkListen()},
+ talkDone:()=>{if(V.on)voiceStop()},
+ talkCancel:()=>{if(V.on){V.onDone=null;voiceStop()}},
+ talkClear:()=>{voiceClear()},
+ talkDismiss:()=>{if(S.talk){S.talk.last=null;S.talk.heard=''}paint()},
+ dumpClear:()=>{if(S.intake){S.intake.dump='';saveIntakeDraft();paint()}},
+ talkGo:()=>{open({t:'talk'});if(!S.sample){open({t:'setup'});return}if(!V.on)talkListen()},
  talkType:()=>{S.talk.typing=!S.talk.typing;paint()},
  talkSendTyped:()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Write something first');return}s.d.text='';talkSend(x)},
  vlang:d=>{setS(x=>{x.lang=d.v})},
@@ -533,7 +559,7 @@ const ACT={
  obAI:async()=>{if(!S.ob.text.trim()){toast('Describe your life first');return}const v=await ai('ob',PROMPT.onboard(S.ob.text),'complex');if(!v)return;S.ob.plan={hours:Math.max(10,Math.min(70,Math.round(+v.hours||40))),areas:arr(v.areas).slice(0,8).map(a=>({name:String(a.name||''),tpl:TPL[a.tpl]?a.tpl:'blank',weight:Math.max(1,Math.round(+a.weight||5)),neglectDays:Math.max(1,Math.round(+a.neglectDays||7)),projects:arr(a.projects).slice(0,4).map(p=>({name:String(p.name||''),stages:arr(p.stages).map(String)}))})).filter(a=>a.name)};paint()},
  obMake:()=>{const p=S.ob.plan;put('settings',{kind:'settings',start:today(),hours:p.hours,habits:[{id:'water',name:'Water',type:'count',target:8},{id:'sleep',name:'Sleep on time',type:'check'}]});p.areas.forEach((a,i)=>{const id='a_'+gid();put(id,{kind:'area',name:a.name,tpl:a.tpl,weight:a.weight,neglectDays:a.neglectDays,color:COLORS[i%COLORS.length],last:today(),created:Date.now()+i});a.projects.forEach(x=>x.name&&newProject(id,x.name,x.stages))});S.ob.plan=null}
 };
-function open(s){s.d=s.d||{};if(s.t==='ask')s.t='talk';if(s.t==='talk'){S.talk=S.talk||{status:'idle'}}if(s.t==='intake'){loadIntake()}if(s.t==='areaEdit'){const a=A(s.id);s.d={name:a.name,tpl:a.tpl||'blank',weight:a.weight,neglectDays:a.neglectDays||7,color:col(a)}}
+function open(s){s.d=s.d||{};if(s.t==='ask')s.t='talk';if(s.t==='talk'){S.talk={status:'idle'}}if(s.t==='intake'){loadIntake()}if(s.t==='areaEdit'){const a=A(s.id);s.d={name:a.name,tpl:a.tpl||'blank',weight:a.weight,neglectDays:a.neglectDays||7,color:col(a)}}
  if(s.t==='newArea')s.d={name:'',desc:'',tpl:'creative',weight:10,neglect:7};if(s.t==='newProject'){s.aid=s.id;s.d={name:'',desc:''}}if(s.t==='ask')s.d={text:'',log:[],mode:'assistant'};if(s.t==='settings'){const c=sch();s.d={uname:st().name||'',about:st().about||'',htype:'check',htarget:8,ftext:'',key:'',s_morning:c.morning,s_check1:c.checks[0]||'',s_check2:c.checks[1]||'',s_evening:c.evening,s_bed:c.bed,s_quietEnd:c.quietEnd}}if(s.t==='ask'&&s.mode)s.d.mode=s.mode;S.sheets.push(s);paint()}
 
 /* views */
@@ -734,22 +760,29 @@ function applyProfile(r){const u=r.use;
   const as=AR(),sum=as.reduce((x,a)=>x+a.weight,0);if(sum>0&&sum!==100)as.forEach(a=>put(a.id,{...a,weight:Math.round(a.weight*100/sum)}))}
  if(u.tasks)r.tasks.forEach(t=>{const key=t.area.toLowerCase(),aid=areaByName[key]||((AR().find(a=>String(a.name).toLowerCase().includes(key)||key.includes(String(a.name).toLowerCase()))||AR()[0]||{}).id);if(!aid)return;const pr=t.project?PR(aid).find(q=>String(q.name).toLowerCase()===t.project.toLowerCase()):null;newItem({title:t.title,areaId:aid,projectId:pr?pr.id:null,due:t.due,dur:t.dur})});
  setLoc('madar.intake','{}');reschedule()}
-function sTalk(s){const T=S.talk,st0=T.status,mute=!!st().mute,lang=st().lang||'ar-MA';
- const icon=st0==='listening'?ic('check',52,2.4):st0==='thinking'?ic('spark',52,1.6):st0==='speaking'?'<svg width="52" height="52" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>':ic('mic',56,1.8);
- const label={idle:'Tap and talk to Madar',listening:'Listening. Tap when you’re done',thinking:'Thinking',speaking:'Speaking. Tap to stop'}[st0];
+function sTalk(s){const T=S.talk||(S.talk={status:'idle'}),st0=T.status,mute=!!st().mute,lang=st().lang||'ar-MA',heard=(V.buf+' '+V.part).trim();
+ const inner=st0==='listening'?'<span class="bars"><i></i><i></i><i></i><i></i><i></i></span>':st0==='thinking'||st0==='starting'?'<span class="dots"><i></i><i></i><i></i></span>':st0==='speaking'?'<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>':ic('mic',58,1.8);
+ const title={idle:'Tap to talk',starting:'One moment…',listening:'I’m listening',thinking:'Thinking…',speaking:'Madar is speaking'}[st0];
+ const sub={idle:'Madar keeps listening until you tap Done. Pauses are fine.',starting:'Getting the microphone ready',listening:'Speak freely. Tap Done when you finish.',thinking:'',speaking:'Tap the circle to stop'}[st0];
  const L=T.last;
  return`<div class="nav"><button class="lnk" data-a="close">Close</button><span class="t">Madar</span><button class="lnk" data-a="sheet" data-s="convo">History</button></div>
- <div class="talk"><button class="orb ${st0}" data-a="talkTap" aria-label="${esc(label)}">${icon}</button><p class="cap">${esc(label)}</p>
- <p class="live ut" id="vlive">${st0==='listening'?esc((V.buf+' '+V.part).trim()||'Listening…'):st0==='thinking'?esc(T.heard||''):''}</p></div>
+ <div class="talk">
+  <div style="height:34px">${st0==='listening'?`<span class="recpill">Listening <span id="vtime">${mmss(Date.now()-(V.t0||Date.now()))}</span></span>`:''}</div>
+  <button class="orb ${st0}" data-a="talkTap" aria-label="${esc(title)}">${inner}</button>
+  <p class="ttl">${esc(title)}</p>${sub?`<p class="cap" style="text-align:center;margin-top:-8px">${esc(sub)}</p>`:''}
+ </div>
+ ${st0==='listening'?`<div class="card heard"><p class="live ut${heard?'':' ph'}" id="vlive">${esc(heard||'Start speaking…')}</p><button class="xbtn" data-a="talkClear" aria-label="Clear what you said">✕</button></div>
+  <div class="grid2"><button class="btn" data-a="talkCancel">Cancel</button><button class="btn pri" data-a="talkDone">${ic('check',20,2.6)} Done</button></div>`:''}
+ ${st0==='thinking'&&T.heard?`<div class="card"><p class="cap">You said</p><p class="ut">${esc(T.heard)}</p></div>`:''}
+ ${L&&(st0==='idle'||st0==='speaking')?`<div class="card heard"><button class="xbtn" data-a="talkDismiss" aria-label="Clear">✕</button><p class="cap ut" style="padding-right:34px">${esc(L.q)}</p><p class="reply ut" style="padding-right:8px">${esc(L.reply)}</p>${L.done.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${L.done.map(x=>`<div class="li flat" style="min-height:40px;font-size:15px;flex-wrap:wrap;align-items:flex-start"><span style="color:var(--green)">${ic('check',16,2.5)}</span><span class="ut" style="flex:1;white-space:pre-line">${esc(x.text)}</span>${(x.links||[]).length?`<span class="chips" style="width:100%;padding-left:28px">${x.links.map(l=>l.copy!=null?`<button class="btn sm" data-a="copy" data-t="${esc(l.copy)}">${esc(l.label)}</button>`:l.cal!=null?`<button class="btn sm pri" data-a="cal" data-i="${l.cal}">${esc(l.label)}</button>`:`<button class="btn sm pri" data-a="openu" data-u="${esc(l.url)}">${esc(l.label)}</button>`).join('')}</span>`:''}</div>`).join('')}</div>${L.canUndo?`<button class="btn sm" data-a="talkUndo">Undo</button>`:''}`:''}</div>`:''}
+ ${st0==='idle'?`${T.typing?`<div class="fl"><textarea id="tk" class="f" data-f="text" style="min-height:90px" placeholder="Write to Madar">${esc(s.d.text||'')}</textarea><button class="btn pri" data-a="talkSendTyped">${ic('up',20,2.4)} Send</button></div>`:''}
  <div class="row sp"><div class="seg" style="flex:0 0 180px">${[['ar-MA','عربي'],['fr-FR','FR'],['en-US','EN']].map(([k,l])=>`<button class="${lang===k?'on':''}" data-a="vlang" data-v="${k}">${l}</button>`).join('')}</div><button class="btn sm" data-a="mute">${mute?'Voice off':'Voice on'}</button></div>
- ${L&&st0!=='thinking'?`<div class="card"><p class="reply ut">${esc(L.reply)}</p>${L.done.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${L.done.map(x=>`<div class="li flat" style="min-height:40px;font-size:15px;flex-wrap:wrap;align-items:flex-start"><span style="color:var(--green)">${ic('check',16,2.5)}</span><span class="ut" style="flex:1;white-space:pre-line">${esc(x.text)}</span>${(x.links||[]).length?`<span class="chips" style="width:100%;padding-left:28px">${x.links.map(l=>l.copy!=null?`<button class="btn sm" data-a="copy" data-t="${esc(l.copy)}">${esc(l.label)}</button>`:l.cal!=null?`<button class="btn sm pri" data-a="cal" data-i="${l.cal}">${esc(l.label)}</button>`:`<button class="btn sm pri" data-a="openu" data-u="${esc(l.url)}">${esc(l.label)}</button>`).join('')}</span>`:''}</div>`).join('')}</div>${L.canUndo?`<button class="btn sm" data-a="talkUndo">Undo</button>`:''}`:''}</div>`:''}
- ${T.typing?`<div class="fl"><textarea id="tk" class="f" data-f="text" style="min-height:90px" placeholder="Write to Madar">${esc(s.d.text||'')}</textarea><button class="btn pri" data-a="talkSendTyped">${ic('up',20,2.4)} Send</button></div>`:''}
- <div class="row sp"><button class="lnk" style="font-size:15px" data-a="talkType">${T.typing?'Hide keyboard':'Type instead'}</button><button class="lnk" style="font-size:15px" data-a="manualAdd">Add something by hand</button></div>`}
+ <div class="row sp"><button class="lnk" style="font-size:15px" data-a="talkType">${T.typing?'Hide keyboard':'Type instead'}</button><button class="lnk" style="font-size:15px" data-a="manualAdd">Add something by hand</button></div>`:''}`}
 function sConvo(){const c=convo().slice().reverse();return`${navbar('History')}${c.length?c.map(x=>`<div class="${x.role==='user'?'':'card'}" style="${x.role==='user'?'padding:4px 6px':''}"><p class="cap">${x.role==='user'?'You':'Madar'} · ${esc(new Date(x.at).toTimeString().slice(0,5))} ${esc(fmtDate(ymd(new Date(x.at))))}</p><p class="ut" style="white-space:pre-line">${esc(x.text)}</p>${(x.done||[]).length?`<p class="cap ut" style="color:var(--green)">${x.done.map(esc).join(' · ')}</p>`:''}</div>`).join(''):'<p class="empty">Nothing yet. Tap the orb and talk to Madar.</p>'}`}
 function sIntake(){const I=S.intake,t=I.tab;return`${navbar('Get to know you')}
  <p class="lt" style="font-size:28px">Tell Madar who you are</p><p class="sub">The more Madar knows, the better it plans, advises and speaks to you. Use one way or all four. Everything stays on this phone and goes to Claude only when Madar needs it.</p>
  <div class="seg">${[['talk','Talk'],['qs','Questions'],['docs','Documents'],['ai','From your AI']].map(([k,l])=>`<button class="${t===k?'on':''}" data-a="inTab" data-v="${k}">${l}</button>`).join('')}</div>
- ${t==='talk'?`<div class="card"><p class="cap">Speak or write freely: your life, work, projects and where they stand, deadlines, goals, priorities, routine, health, what you want to learn, your creative direction, the people around you.</p><textarea id="idump" class="f" style="background:var(--card2);min-height:220px" data-in="dump">${esc(I.dump)}</textarea><div class="row">${micBtn('dump')}<span class="cap">${V.on&&V.field==='dump'?'Listening… tap the mic to stop':'Tap the mic to dictate'}</span></div>${V.on&&V.field==='dump'?'<p class="live ut" id="vlive" style="font-size:15px;min-height:0">Listening…</p>':''}</div>`:''}
+ ${t==='talk'?`<div class="card"><p class="cap">Speak or write freely: your life, work, projects and where they stand, deadlines, goals, priorities, routine, health, what you want to learn, your creative direction, the people around you.</p><textarea id="idump" class="f" style="background:var(--card2);min-height:220px" data-in="dump">${esc(I.dump)}</textarea><div class="row sp"><span class="row">${micBtn('dump')}<span class="cap">${V.on&&V.field==='dump'?'Listening… tap the mic to stop':'Tap the mic to dictate'}</span></span>${I.dump?'<button class="lnk" style="font-size:15px;color:var(--red)" data-a="dumpClear">Clear</button>':''}</div>${V.on&&V.field==='dump'?'<p class="live ut" id="vlive" style="font-size:15px;min-height:0">Listening…</p>':''}</div>`:''}
  ${t==='qs'?QS.map(([k,l])=>`<div class="fl"><label class="cap" for="q_${k}">${esc(l)}</label><textarea id="q_${k}" class="f" style="min-height:70px" data-inq="${k}">${esc(I.q[k]||'')}</textarea></div>`).join(''):''}
  ${t==='docs'?`<div class="card"><p class="cap">Add your CV, diplomas, a portfolio, a business plan or any document about you. PDFs and photos work.</p><label class="btn" for="docIn">${ic('img',20)} Add documents</label><input id="docIn" type="file" accept="application/pdf,image/*" multiple hidden>${I.files.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${I.files.map((f,i)=>`<div class="li flat"><span class="ut" style="flex:1">${esc(f.name)}<br><span class="cap">${Math.round(f.size/1024)} KB</span></span><button class="lnk" style="color:var(--red);font-size:15px" data-a="inFileDel" data-i="${i}">Remove</button></div>`).join('')}</div>`:''}</div>`:''}
  ${t==='ai'?`<div class="card"><p class="cap">If you use ChatGPT, Gemini or Claude, they may already know a lot about you. Copy this prompt, send it to your AI, then paste its answer here.</p><div class="note" style="white-space:pre-line;font-size:13px;max-height:180px;overflow:auto">${esc(AI_PROMPT)}</div><div class="grid2"><button class="btn" data-a="inCopy">Copy prompt</button><button class="btn" data-a="inShare">Send to my AI</button></div><label class="cap" for="iimp">Paste your AI’s answer</label><textarea id="iimp" class="f" style="background:var(--card2);min-height:160px" data-in="imp">${esc(I.imp)}</textarea></div>`:''}
@@ -820,7 +853,7 @@ async function doReschedule(){if(!LN||!AR().length)return;
 function snooze(min,o){if(!LN)return;LN.schedule({notifications:[{...o,id:1900+Math.floor(Math.random()*90),schedule:{at:new Date(Date.now()+min*60000),allowWhileIdle:true},channelId:'madar',smallIcon:'ic_stat_madar',autoCancel:true}]}).catch(()=>{})}
 function setHab(id,val){const w=clone(wk()),d=today();w.habits=w.habits||{};w.habits[d]={...(w.habits[d]||{}),[id]:val};put('w_'+w.week,w)}
 function onNotif(action,input,x){S.lastOpen=Date.now();const k=x&&x.k;
- if(action==='tap'){if(k==='evening'){S.sheets=[];open({t:'talk'});voiceStart('talk',x=>talkSend(x,'tomorrow'))}else{S.view='today';S.sheets=[];paint()}return}
+ if(action==='tap'){if(k==='evening'){S.sheets=[];open({t:'talk'});talkListen('tomorrow')}else{S.view='today';S.sheets=[];paint()}return}
  if(k==='morning'&&action==='plan'){S.view='today';S.sheets=[];paint();ACT.plan()}
  if(k==='checkin'&&A(x.areaId)){if(action==='h1'){logH(x.areaId,1,'Check-in');toast('1 h logged to '+A(x.areaId).name)}if(action==='h05'){logH(x.areaId,0.5,'Check-in');toast('30 min logged to '+A(x.areaId).name)}}
  if(k==='water'){const v={w3:3,w6:6,w8:8}[action];if(v){setHab('water',v);toast('Water updated')}}

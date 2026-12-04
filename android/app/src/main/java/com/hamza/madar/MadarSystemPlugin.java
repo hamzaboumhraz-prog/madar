@@ -3,7 +3,11 @@ package com.hamza.madar;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.AlarmClock;
 import android.provider.CalendarContract;
 import android.provider.Settings;
@@ -80,5 +84,22 @@ public class MadarSystemPlugin extends Plugin {
         String url = call.getString("url", "");
         Intent i = new Intent(url.startsWith("tel:") ? Intent.ACTION_DIAL : Intent.ACTION_VIEW, Uri.parse(url));
         start(i, call, "Could not open link");
+    }
+
+    /** A short tap of vibration so you feel when Madar starts and stops listening. */
+    @PluginMethod
+    public void buzz(PluginCall call) {
+        int ms = call.getInt("ms", 30);
+        try {
+            Vibrator v;
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = (VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                v = vm != null ? vm.getDefaultVibrator() : null;
+            } else {
+                v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(Math.max(10, Math.min(ms, 400)), VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception e) {}
+        call.resolve();
     }
 }
