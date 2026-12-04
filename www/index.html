@@ -386,50 +386,65 @@ async function talkSend(text,mode){text=String(text||'').trim();if(!text)return;
 function phoneOf(n,p){if(p&&String(p).replace(/[^0-9+]/g,'').length>5)return String(p).replace(/[^0-9+]/g,'');const q=String(n||'').toLowerCase().trim();if(!q)return'';const m=(st().people||[]).find(x=>String(x.name).toLowerCase()===q)||(st().people||[]).find(x=>String(x.name).toLowerCase().includes(q)||q.includes(String(x.name).toLowerCase()));return m&&m.phone?String(m.phone).replace(/[^0-9+]/g,''):''}
 function undoAll(){const u=UNDO.slice().reverse();UNDO=[];u.forEach(x=>{if(x.before)put(x.id,x.before);else del(x.id)});toast('Undone')}
 
-/* voice: keeps listening until you tap stop. Android ends a recognition after each pause,
-   so Madar restarts it at once and stitches the pieces together. */
-const V={on:false,stopping:false,buf:'',part:'',field:null,onDone:null,since:0,ended:0,heard:0,waitFinal:false,starting:false,finalWait:null};
+/* voice: keeps listening until you tap Done. Android ends a recognition after each pause,
+   so Madar restarts it at once and stitches the pieces together.
+   Rule: never wait on a native call that might not answer (SR.stop never answers). */
+const V={on:false,stopping:false,stopAt:0,sid:0,buf:'',part:'',field:null,onDone:null,since:0,ended:0,heard:0,waitFinal:false,starting:false,finalWait:null,clearing:false,t0:0};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const within=(p,ms,v)=>Promise.race([Promise.resolve(p).catch(()=>v),sleep(ms).then(()=>v)]);
+const fire=f=>{try{const p=f();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
 function voiceLive(){const n=document.getElementById('vlive');if(!n)return;const t=(V.buf+' '+V.part).trim();n.textContent=t||'Start speaking…';try{n.classList.toggle('ph',!t)}catch(e){}}
-const buzz=ms=>{if(MSYS)MSYS.buzz({ms:ms||30}).catch(()=>{})};
+const buzz=ms=>{if(MSYS)fire(()=>MSYS.buzz({ms:ms||30}))};
 const mmss=ms=>{const t=Math.max(0,Math.floor(ms/1000));return Math.floor(t/60)+':'+pad(t%60)};
 function commitPart(){if(V.part){V.buf=(V.buf?V.buf+' ':'')+V.part;V.part=''}}
+const srStop=()=>fire(()=>SR.stop());
+const srListening=async()=>{const r=await within(SR.isListening(),900,null);return r?!!r.listening:false};
 async function srStart(){if(!V.on||V.starting)return;V.starting=true;V.waitFinal=false;V.since=Date.now();
- try{await SR.start({language:st().lang||'ar-MA',maxResults:1,partialResults:true,popup:false})}catch(e){}finally{V.starting=false}}
+ try{await within(SR.start({language:st().lang||'ar-MA',maxResults:1,partialResults:true,popup:false}),2500,null)}finally{V.starting=false}}
 function voiceListeners(){if(!SR||V.ready)return;V.ready=true;
- try{SR.addListener('partialResults',d=>{const m=((d&&d.matches)||[])[0]||'';
-  if(V.clearing)return;if(V.stopping){if(m)V.part=m;if(V.finalWait)V.finalWait();return}
+ fire(()=>SR.addListener('partialResults',d=>{const m=((d&&d.matches)||[])[0]||'';
+  if(V.clearing||Date.now()<(V.ignoreUntil||0))return;if(V.stopping){if(m)V.part=m;if(V.finalWait)V.finalWait();return}
   if(!V.on)return;if(m)V.part=m;V.heard=Date.now();voiceLive();
-  if(V.waitFinal){V.waitFinal=false;commitPart();srStart()}})}catch(e){}
- try{SR.addListener('listeningState',d=>{if(!V.on||!d||V.clearing)return;if(d.status==='started')V.heard=Date.now();if(d.status==='stopped'){V.waitFinal=true;V.ended=Date.now()}})}catch(e){}}
-async function voiceLoop(){while(V.on){await sleep(600);const tm=document.getElementById('vtime');if(tm)tm.textContent=mmss(Date.now()-V.t0);if(!V.on||V.starting||V.clearing)continue;
+  if(V.waitFinal){V.waitFinal=false;commitPart();srStart()}}));
+ fire(()=>SR.addListener('listeningState',d=>{if(!V.on||!d||V.clearing)return;if(d.status==='started')V.heard=Date.now();if(d.status==='stopped'){V.waitFinal=true;V.ended=Date.now()}}))}
+async function voiceLoop(sid){while(V.on&&V.sid===sid){await sleep(600);if(!V.on||V.sid!==sid)break;const tm=document.getElementById('vtime');if(tm)tm.textContent=mmss(Date.now()-V.t0);if(V.starting||V.clearing)continue;
  if(Date.now()-V.heard>90000){toast('Stopped listening after a long silence');voiceStop();break}
- let l=true;try{l=!!(await SR.isListening()).listening}catch(e){}if(!V.on)break;
+ const l=await srListening();if(!V.on||V.sid!==sid)break;
  if(!l&&Date.now()-V.since>800&&(!V.waitFinal||Date.now()-V.ended>1500)){commitPart();voiceLive();srStart()}}}
-async function voiceStart(field,onDone){if(!SR){toast('Voice isn’t available on this phone');return}if(V.on||V.stopping)return;
- const talk=S.talk&&field==='talk';if(talk){S.talk.status='starting';S.talk.last=null;paint()}
- try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted'){p=await SR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Microphone not allowed');if(talk){S.talk.status='idle';paint()}return}}}catch(e){}
- voiceListeners();if(TTS)TTS.stop().catch(()=>{});
+async function voiceStart(field,onDone){if(!SR){toast('Voice isn’t available on this phone');return}
+ if(V.on)return;const sid=++V.sid,talk=!!(S.talk&&field==='talk');if(talk){S.talk.status='starting';S.talk.last=null;paint()}
+ const w0=Date.now();while(V.stopping&&Date.now()-w0<2000)await sleep(100);V.stopping=false;if(V.sid!==sid)return;
+ const back=m=>{if(m)toast(m);if(talk&&S.talk){S.talk.status='idle'}S.mic='idle';paint()};
+ let p=await within(SR.checkPermissions(),3000,null);
+ if(!p||p.speechRecognition!=='granted'){p=await within(SR.requestPermissions(),60000,null);if(!p||p.speechRecognition!=='granted'){back('Microphone not allowed. Allow it in Settings › Phone permissions.');return}}
+ if(V.sid!==sid||V.on)return;
+ voiceListeners();stopSpeaking();
  Object.assign(V,{on:true,buf:'',part:'',field,onDone:onDone||null,heard:Date.now(),waitFinal:false,clearing:false,t0:Date.now()});
- S.mic='listening';S.micF=field;await srStart();if(!V.on)return;V.t0=Date.now();if(talk&&S.talk)S.talk.status='listening';buzz(35);paint();voiceLoop()}
-async function voiceClear(){V.buf='';V.part='';voiceLive();if(!V.on)return;V.clearing=true;try{await SR.stop()}catch(e){}await sleep(700);V.part='';V.waitFinal=false;V.clearing=false;voiceLive();if(V.on)srStart()}
-async function voiceStop(){if(!V.on)return;let l=false;try{l=!!(await SR.isListening()).listening}catch(e){}
- const wait=l||V.waitFinal;V.on=false;V.stopping=true;try{await SR.stop()}catch(e){}
+ S.mic='listening';S.micF=field;await srStart();if(!V.on||V.sid!==sid)return;
+ V.ignoreUntil=0;V.t0=Date.now();if(talk&&S.talk)S.talk.status='listening';buzz(35);paint();voiceLoop(sid)}
+async function voiceClear(){V.buf='';V.part='';voiceLive();if(!V.on)return;const sid=V.sid;V.clearing=true;srStop();await sleep(700);if(V.sid!==sid)return;V.part='';V.waitFinal=false;V.clearing=false;voiceLive();if(V.on)srStart()}
+async function voiceStop(){if(!V.on)return;const sid=V.sid,l=await srListening();if(!V.on||V.sid!==sid)return;
+ const wait=l||V.waitFinal;V.on=false;V.stopping=true;V.stopAt=Date.now();srStop();
  if(wait)await new Promise(r=>{V.finalWait=r;setTimeout(r,1300)});
- V.finalWait=null;V.stopping=false;commitPart();S.mic='idle';buzz(20);const t=V.buf.trim(),cb=V.onDone,f=V.field;V.buf='';V.part='';
- if(S.talk&&f==='talk')S.talk.status='idle';paint();if(cb)cb(t)}
+ V.finalWait=null;V.stopping=false;commitPart();S.mic='idle';buzz(20);const t=V.buf.trim(),cb=V.onDone,f=V.field;V.buf='';V.part='';V.onDone=null;
+ if(S.talk&&f==='talk'&&S.talk.status==='listening')S.talk.status='idle';paint();if(cb)cb(t)}
+function voiceCancel(){const was=V.on||V.stopping;V.sid++;V.onDone=null;V.on=false;V.stopping=false;V.clearing=false;V.waitFinal=false;if(V.finalWait){V.finalWait=null}V.buf='';V.part='';S.mic='idle';if(was){srStop();V.ignoreUntil=Date.now()+1200}}
 function micStart(field){if(V.on){voiceStop();return}if(field==='dump'){voiceStart('dump',t=>{if(t&&S.intake){S.intake.dump=(S.intake.dump?S.intake.dump+' ':'')+t;saveIntakeDraft();paint()}});return}voiceStart(field,t=>{if(!t)return;const x=top();if(!x||!x.d)return;const cur=String(x.d[field]||'');x.d[field]=cur?cur+' '+t:t;paint()})}
-/* Madar speaks back, in the language of the reply */
-const VOICE_OK={};
+/* Madar speaks back, in the language of the reply. The voice plugin never answers when speech is
+   interrupted, so every wait here has its own way out. */
+const VOICE_OK={};let speakEnd=null;
+function stopSpeaking(){if(TTS)fire(()=>TTS.stop());if(speakEnd){const f=speakEnd;speakEnd=null;f()}}
 async function speak(text,lang){if(!TTS||st().mute||!text)return;const l=lang==='ar'?'ar':lang==='fr'?'fr-FR':'en-US';
- if(VOICE_OK[l]===undefined){try{VOICE_OK[l]=!!(await TTS.isLanguageSupported({lang:l})).supported}catch(e){VOICE_OK[l]=true}}
+ if(VOICE_OK[l]===undefined){const r=await within(TTS.isLanguageSupported({lang:l}),2000,null);VOICE_OK[l]=r?!!r.supported:true}
  if(!VOICE_OK[l]){if(!VOICE_OK['w'+l]){VOICE_OK['w'+l]=1;toast(l==='ar'?'Your phone has no Arabic voice yet. Settings › Voice › Install voices':'This language has no voice on your phone yet')}return}
- try{await TTS.speak({text:String(text).replace(/[*#_`>]/g,'').slice(0,2500),lang:l,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}catch(e){}}
+ stopSpeaking();const t=String(text).replace(/[*#_`>]/g,'').slice(0,2500);
+ await new Promise(res=>{const done=()=>{clearTimeout(g);if(speakEnd===res)speakEnd=null;res()};speakEnd=res;const g=setTimeout(done,Math.min(120000,5000+t.length*110));
+  try{TTS.speak({text:t,lang:l,rate:1.0,pitch:1.0,volume:1.0,category:'playback'}).then(done,done)}catch(e){done()}})}
 
 /* actions */
 const ACT={
  go:d=>{S.view=d.v;S.sheets=[];paint();scrollTo(0,0)},
- close:()=>{if(V.on){V.onDone=null;voiceStop()}const wasTalk=top()&&top().t==='talk';if(wasTalk){if(TTS)TTS.stop().catch(()=>{});S.talk=null}S.sheets.pop();paint()},
+ close:()=>{if(V.on||V.stopping)voiceCancel();const wasTalk=top()&&top().t==='talk';if(wasTalk){stopSpeaking();S.talk=null}S.sheets.pop();paint()},
  sheet:d=>open({t:d.s,id:d.id||null}),
  done:d=>complete(d.id),
  edit:d=>{const t=S.docs[d.id];if(t)open({t:'item',id:t.id,d:{...clone(t),parsed:true,body:t.body||''}})},
@@ -489,9 +504,9 @@ const ACT={
  agent:async()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Ask or tell Madar something');return}
   const v=await ai('agent',PROMPT.agent(x,s.d.mode||'assistant'),'default');if(!v)return;UNDO=[];const done=arr(v.actions).slice(0,12).map(a=>{try{return runAction(a)}catch(e){return null}}).filter(Boolean).map(r=>typeof r==='string'?{text:r}:r);
   s.d.log=[{q:x,reply:String(v.reply||''),done}].concat(s.d.log||[]).slice(0,4);s.d.text='';s.d.canUndo=done.some(d=>!d.links);paint()},
- talkTap:()=>{const T=S.talk;if(T.status==='starting'||T.status==='thinking')return;if(V.on){voiceStop();return}if(T.status==='speaking'){if(TTS)TTS.stop().catch(()=>{});T.status='idle';paint();return}talkListen()},
+ talkTap:()=>{const T=S.talk;if(T.status==='starting'||T.status==='thinking')return;if(V.on){voiceStop();return}if(T.status==='speaking'){stopSpeaking();T.status='idle';paint();return}if(V.stopping)return;talkListen()},
  talkDone:()=>{if(V.on)voiceStop()},
- talkCancel:()=>{if(V.on){V.onDone=null;voiceStop()}},
+ talkCancel:()=>{voiceCancel();if(S.talk){S.talk.status='idle'}paint()},
  talkClear:()=>{voiceClear()},
  talkDismiss:()=>{if(S.talk){S.talk.last=null;S.talk.heard=''}paint()},
  dumpClear:()=>{if(S.intake){S.intake.dump='';saveIntakeDraft();paint()}},
@@ -499,7 +514,7 @@ const ACT={
  talkType:()=>{S.talk.typing=!S.talk.typing;paint()},
  talkSendTyped:()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Write something first');return}s.d.text='';talkSend(x)},
  vlang:d=>{setS(x=>{x.lang=d.v})},
- mute:()=>{setS(x=>{x.mute=!x.mute});if(TTS)TTS.stop().catch(()=>{})},
+ mute:()=>{setS(x=>{x.mute=!x.mute});stopSpeaking()},
  autoL:()=>{setS(x=>{x.autoListen=x.autoListen===false})},
  ttsInstall:()=>{if(TTS)TTS.openInstall().catch(()=>toast('Open Settings › Text-to-speech on your phone'));for(const k in VOICE_OK)delete VOICE_OK[k]},
  talkUndo:()=>{undoAll();if(S.talk.last)S.talk.last.canUndo=false;paint()},
@@ -776,7 +791,7 @@ function sTalk(s){const T=S.talk||(S.talk={status:'idle'}),st0=T.status,mute=!!s
  ${st0==='thinking'&&T.heard?`<div class="card"><p class="cap">You said</p><p class="ut">${esc(T.heard)}</p></div>`:''}
  ${L&&(st0==='idle'||st0==='speaking')?`<div class="card heard"><button class="xbtn" data-a="talkDismiss" aria-label="Clear">✕</button><p class="cap ut" style="padding-right:34px">${esc(L.q)}</p><p class="reply ut" style="padding-right:8px">${esc(L.reply)}</p>${L.done.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${L.done.map(x=>`<div class="li flat" style="min-height:40px;font-size:15px;flex-wrap:wrap;align-items:flex-start"><span style="color:var(--green)">${ic('check',16,2.5)}</span><span class="ut" style="flex:1;white-space:pre-line">${esc(x.text)}</span>${(x.links||[]).length?`<span class="chips" style="width:100%;padding-left:28px">${x.links.map(l=>l.copy!=null?`<button class="btn sm" data-a="copy" data-t="${esc(l.copy)}">${esc(l.label)}</button>`:l.cal!=null?`<button class="btn sm pri" data-a="cal" data-i="${l.cal}">${esc(l.label)}</button>`:`<button class="btn sm pri" data-a="openu" data-u="${esc(l.url)}">${esc(l.label)}</button>`).join('')}</span>`:''}</div>`).join('')}</div>${L.canUndo?`<button class="btn sm" data-a="talkUndo">Undo</button>`:''}`:''}</div>`:''}
  ${st0==='idle'?`${T.typing?`<div class="fl"><textarea id="tk" class="f" data-f="text" style="min-height:90px" placeholder="Write to Madar">${esc(s.d.text||'')}</textarea><button class="btn pri" data-a="talkSendTyped">${ic('up',20,2.4)} Send</button></div>`:''}
- <div class="row sp"><div class="seg" style="flex:0 0 180px">${[['ar-MA','عربي'],['fr-FR','FR'],['en-US','EN']].map(([k,l])=>`<button class="${lang===k?'on':''}" data-a="vlang" data-v="${k}">${l}</button>`).join('')}</div><button class="btn sm" data-a="mute">${mute?'Voice off':'Voice on'}</button></div>
+ <div class="row sp"><div class="seg" style="flex:0 0 180px">${[['ar-MA','عربي'],['fr-FR','FR'],['en-US','EN']].map(([k,l])=>`<button class="${lang===k?'on':''}" data-a="vlang" data-v="${k}">${l}</button>`).join('')}</div><button class="row" style="gap:8px" data-a="mute" aria-label="Madar speaks its answers"><span class="cap">Madar speaks</span><span class="tog${mute?'':' on'}"></span></button></div>
  <div class="row sp"><button class="lnk" style="font-size:15px" data-a="talkType">${T.typing?'Hide keyboard':'Type instead'}</button><button class="lnk" style="font-size:15px" data-a="manualAdd">Add something by hand</button></div>`:''}`}
 function sConvo(){const c=convo().slice().reverse();return`${navbar('History')}${c.length?c.map(x=>`<div class="${x.role==='user'?'':'card'}" style="${x.role==='user'?'padding:4px 6px':''}"><p class="cap">${x.role==='user'?'You':'Madar'} · ${esc(new Date(x.at).toTimeString().slice(0,5))} ${esc(fmtDate(ymd(new Date(x.at))))}</p><p class="ut" style="white-space:pre-line">${esc(x.text)}</p>${(x.done||[]).length?`<p class="cap ut" style="color:var(--green)">${x.done.map(esc).join(' · ')}</p>`:''}</div>`).join(''):'<p class="empty">Nothing yet. Tap the orb and talk to Madar.</p>'}`}
 function sIntake(){const I=S.intake,t=I.tab;return`${navbar('Get to know you')}
@@ -883,6 +898,7 @@ async function addDocs(files){const I=S.intake;let total=I.files.reduce((x,f)=>x
  if(total>20e6)toast('That’s a lot of documents. Madar may need a while.');paint()}
 /* start */
 (function(){try{const raw=loc('madar.v1');if(raw)S.docs=JSON.parse(raw);else{const sd=window.MADAR_SEED||{};S.docs={};Object.entries(sd).forEach(([k,v])=>{S.docs[k]={...v,id:k}});setLoc('madar.v1',JSON.stringify(S.docs))}}catch(e){S.docs={}}
+ if(S.docs.settings&&!S.docs.settings.muteFix){S.docs.settings.mute=false;S.docs.settings.muteFix=true;setLoc('madar.v1',JSON.stringify(S.docs))}
  S.sample=(loc('madar.key')||'').trim()?AIX:null;S.assets=ASSETS;S.dict=SR?{}:null;S.status='ready';S.anim=true;paint();
  if(!S.sample&&AR().length)open({t:'setup'});
  if(NATIVE)nativeInit().catch(()=>{})})();
