@@ -113,6 +113,21 @@ textarea.f{min-height:120px;resize:vertical;line-height:1.5}
 .step button{width:44px;height:32px;font-size:20px;color:var(--ink);display:flex;align-items:center;justify-content:center}
 .step button+button{border-left:.5px solid var(--sep)}
 .step+b{min-width:44px;text-align:center}
+/* switch */
+.tog{width:51px;height:31px;border-radius:16px;background:var(--fill,rgba(120,120,128,.32));position:relative;flex:0 0 auto;transition:background .25s}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .25s cubic-bezier(.3,1.3,.6,1)}
+.tog.on{background:var(--green)}.tog.on::after{transform:translateX(20px)}
+/* talk */
+.talk{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px}
+.orb{width:148px;height:148px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:radial-gradient(circle at 35% 30%,#FFC069,#FF9500 55%,#E0700A);box-shadow:0 18px 50px rgba(255,149,0,.35);transition:transform .3s cubic-bezier(.3,1.4,.6,1)}
+.orb.listening{background:radial-gradient(circle at 35% 30%,#FF8A80,#FF3B30 60%,#C62828);animation:pulse 1.3s ease-in-out infinite}
+.orb.thinking{background:radial-gradient(circle at 35% 30%,#9FC3FF,#0A84FF 60%,#0060DF);animation:breathe 1.6s ease-in-out infinite}
+.orb.speaking{background:radial-gradient(circle at 35% 30%,#C7A2FF,#BF5AF2 60%,#8E2DE2);animation:breathe .9s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.live{min-height:48px;font-size:19px;line-height:1.45;text-align:center;max-width:92%;color:var(--ink)}
+.reply{font-size:18px;line-height:1.5}
+.ut,.tt,.bd,.q,.note,.reply,.live,textarea,input{unicode-bidi:plaintext}
+.ut,.reply,.q,.note{text-align:start}
 #toast{position:fixed;top:calc(14px + max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px),var(--sat,0px)));left:50%;transform:translateX(-50%);background:var(--card);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 18px;border-radius:22px;font-size:15px;font-weight:500;z-index:30;max-width:90vw;display:none;align-items:center;gap:12px}
 #toast.show{display:flex;animation:drop .35s cubic-bezier(.2,.9,.2,1)}
 @keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
@@ -175,7 +190,7 @@ const durOk=x=>[0.25,0.5,1,2,4].includes(+x)?+x:0.5;
 const GH_REPO='hamzaboumhraz-prog/madar';
 const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
 const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
-const LN=plug('LocalNotifications'),BR=plug('BackgroundRunner'),SR=plug('SpeechRecognition'),APP=plug('App'),SHARE=plug('Share'),MSYS=plug('MadarSystem');
+const TTS=plug('TextToSpeech'),LN=plug('LocalNotifications'),BR=plug('BackgroundRunner'),SR=plug('SpeechRecognition'),APP=plug('App'),SHARE=plug('Share'),MSYS=plug('MadarSystem');
 const RUNNER='com.hamza.madar.heartbeat';
 const MODELS={quick:'claude-haiku-5-5',default:'claude-sonnet-5-5',complex:'claude-opus-5-5'};
 function parseJ(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}const m=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(m){try{return JSON.parse(m[1])}catch(e){}}
@@ -246,6 +261,54 @@ const PROMPT={
  develop:t=>`${SYS}\nTask: develop this creative idea in three distinct directions.\nIdea: ${JSON.stringify({title:t.title,body:t.body,project:(P(t.projectId)||{}).name||null})}\nReturn {"directions":["3 short paragraphs, each a different direction"]}`,
  review:()=>`${SYS}\nTask: weekly review of the user's life balance.\nContext: ${JSON.stringify(ctx())}\nThis week's log: ${JSON.stringify((wk().log||[]).slice(-60))}\nReturn {"summary":"3 sentences","wins":["1-3"],"gaps":["1-3"],"changes":[0-3 {"areaId","weight","reason"}]} where changes keep weights realistic and sum near 100.`,
  agent:(t,mode)=>`${SYS}\n${PERSONA[mode]||PERSONA.assistant}\nAbout the user: ${st().about||'not provided yet'}\nPeople the user knows: ${JSON.stringify((st().people||[]).map(p=>({name:p.name,phone:p.phone||null,role:p.role||''})))}\nNow: ${today()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())} (${DAYS[dow(today())]})\nContext: ${JSON.stringify(ctx())}\n${mode==='tomorrow'?`The user is telling you tomorrow's plan (${addDays(today(),1)}). Turn it into add_item actions due tomorrow in priority order (the most important first), keep the balance of areas in mind, use events with times when times are given, and suggest one block for any area that is behind if there is room. In reply, list tomorrow in order, one short line each, separated by newlines, and name the one thing that matters most.\n`:''}Request: """${t}"""\nAvailable actions:\n- add_item ${ITEM_SHAPE}\n- update_item {"id","fields":{any of title,body,due,time,dur,areaId,projectId,done}}\n- create_project {"areaId","name","stages":[]}\n- create_area {"name","tpl":"${Object.keys(TPL).join('|')}","weight","neglectDays"}\n- set_weight {"areaId","weight"}\n- set_hours {"hours"}\n- add_habit {"name","type":"count|check","target":number for count,"days":[0-6, Sunday=0] or null for daily,"at":"HH:MM or null"}\n- remove_habit {"id"}\n- log_time {"areaId","hours","note"}\n- add_contact {"name","phone","role"}\n- draft_message {"name","phone or null","channel":"whatsapp|sms|email","email":"address or null","text":"the full message, in the language and tone that fits the person (default: the language the user wrote in)"}\n- call {"name","phone or null"}\n- schedule_event {"title","date":"YYYY-MM-DD","time":"HH:MM","durationMin","with":"name or null","notes","areaId":"id or null"}\n- set_alarm {"time":"HH:MM","label","days":[0-6, Sunday=0] or null}\n- remind {"text","at":"YYYY-MM-DDTHH:MM"}\n- request_feature {"title","details"}: use when the request needs something Madar cannot do yet. Write a clear spec a developer can build from.\nReturn {"reply":"your answer to the user","actions":[{"do":"action name","args":{...}}]}. Use ids exactly. Messages and calls are prepared for the user to send or place with one tap: never claim you sent anything. If the request is only a question, answer it in reply with no actions.`,
+ talk:(t,conv,mode)=>`You are Madar, the user's personal chief of staff, artistic director and mentor in one: a brilliant secretary in the spirit of Donna from Suits, an exacting but generous creative director, and a patient teacher.
+First understand what the user wants, then act:
+- a question, a doubt, or a wish to think something through: answer it. Do not create tasks for it.
+- something to remember or to do: add it with add_item, in the right area and project.
+- a command (move, plan, book, message, call, alarm, reminder, weights, habits): do it with actions.
+- creative work, an idea or a career move to judge: give honest, specific artistic direction.
+- learning or growth: teach and suggest the next step.
+Never turn a question into a task. If you truly cannot tell what they want, ask one short question back and set expectsAnswer true.
+Language: reply in the language the user just used. Moroccan Darija gets Darija in Arabic script, Arabic gets Arabic, French gets French, English gets English. Titles of items you create follow the user's language too.
+Your reply is read aloud: speak naturally, in short sentences, with no lists, no markdown, no emoji. 1 to 3 sentences for logistics, up to 6 for advice or feedback. Never claim you sent a message or placed a call: you prepare them for one tap.
+Who the user is: ${profileText()||'not known yet'}
+People the user knows: ${JSON.stringify((st().people||[]).map(p=>({name:p.name,phone:p.phone||null,role:p.role||''})))}
+Now: ${today()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())} (${DAYS[dow(today())]})
+Context: ${JSON.stringify(ctx())}
+Recent conversation:
+${conv||'(none)'}
+${mode==='tomorrow'?`The user is telling you tomorrow's plan (${addDays(today(),1)}). Add the items for tomorrow in priority order, use events when times are given, keep the balance of areas in mind, and say back the order in one or two sentences, naming the one thing that matters most.\n`:''}User says: """${t}"""
+Actions you can run:
+- add_item ${ITEM_SHAPE}
+- update_item {"id","fields":{any of title,body,due,time,dur,areaId,projectId,done}}
+- create_project {"areaId","name","stages":[]}
+- create_area {"name","tpl":"${Object.keys(TPL).join('|')}","weight","neglectDays"}
+- set_weight {"areaId","weight"}
+- set_hours {"hours"}
+- add_habit {"name","type":"count|check","target":number for count,"days":[0-6, Sunday=0] or null for daily,"at":"HH:MM or null"}
+- remove_habit {"id"}
+- log_time {"areaId","hours","note"}
+- add_contact {"name","phone","role"}
+- draft_message {"name","phone or null","channel":"whatsapp|sms|email","email":"address or null","text":"the full message in the language and tone that fit the person"}
+- call {"name","phone or null"}
+- schedule_event {"title","date":"YYYY-MM-DD","time":"HH:MM","durationMin","with":"name or null","notes","areaId":"id or null"}
+- set_alarm {"time":"HH:MM","label","days":[0-6, Sunday=0] or null}
+- remind {"text","at":"YYYY-MM-DDTHH:MM"}
+- request_feature {"title","details"}: when they want something Madar cannot do yet.
+Return only JSON: {"reply":"what you say to the user","lang":"ar|fr|en","hat":"assistant|director|mentor","expectsAnswer":true or false,"actions":[{"do":"action name","args":{...}}]}`,
+ profile:(x)=>`${SYS}
+Task: get to know the user deeply and set Madar up for them. Use only what they gave you. Never invent facts.
+Today: ${today()}
+Existing areas and projects (ids): ${JSON.stringify(areaCtx().map(a=>({id:a.id,name:a.name,weight:a.weight,projects:a.projects.map(p=>({id:p.id,name:p.name,stage:p.stage}))})))}
+Existing habits: ${JSON.stringify((st().habits||[]).map(h=>h.name))}
+${x.dump?`What the user wrote or said about themselves:\n"""${x.dump}"""\n`:''}${x.qa?`Answers to guided questions:\n${x.qa}\n`:''}${x.imp?`What the user's own AI assistant wrote about them:\n"""${x.imp}"""\n`:''}${x.files?`Attached documents above: ${x.files}. Read them for facts (education, experience, projects, dates).\n`:''}
+Return {"profile":{"summary":"10 to 16 sentences in second person ('You are…') that capture who they are, their work and roles, projects, goals, priorities, daily rhythm, health and habits, learning, creative direction and taste, and how they like to be spoken to. Write it in the language the user mostly used.","name":"or null","age":"or null","city":"or null","languages":[],"tone":"how Madar should speak to them","wake":"HH:MM or null","sleep":"HH:MM or null"},
+"hours":focused hours per week or null,
+"areas":[{"name","tpl":"${Object.keys(TPL).join('|')}","weight":percent,"neglectDays":n,"match":"existing area id when it is the same area, else null","projects":[{"name","stages":["…"],"stage":index of the current stage,"match":"existing project id or null"}]}],
+"tasks":[{"title","area":"area name","project":"project name or null","due":"YYYY-MM-DD or null","dur":0.25|0.5|1|2|4}],
+"habits":[{"name","type":"count|check","target":number or null,"days":[0-6] or null,"at":"HH:MM or null"}],
+"people":[{"name","role","phone":"or null"}]}
+Weights sum to 100 across areas. Keep the user's existing areas when they fit and reuse their ids in match. Only add tasks that are concrete. Leave arrays empty when you know nothing.`,
  feature:t=>`${SYS}\nTask: turn the user's wish for the Madar app into a clear feature request a developer can build.\nApp today: Today (rings, daily brief, questions, priorities, habits), Areas with templates and projects with stages, Notebook (ideas, drafts, images, links), Balance (weights, weekly review), Ask Madar assistant, voice dictation where available. It is an Android app (Capacitor WebView) with data stored on the phone, scheduled notifications with buttons and reply, a background heartbeat every 30 minutes, alarms and calendar through Android intents, voice through Android speech recognition, and direct Claude API calls. It cannot read other apps’ data or send messages by itself.\nWish: """${t}"""\nReturn {"title":"max 8 words","details":"3-6 sentences: what it does, where it lives in the app, how it behaves","feasibleNow":true if it can be built in this Android app, false if it needs a server or another service,"why":"one sentence if not feasible now"}`
 };
 async function ai(k,prompt,tier){if(!S.sample){toast('Add your Claude API key in Settings');open({t:'settings'});return null}
@@ -290,22 +353,62 @@ function runAction(a){const g=a.args||{};
   case'remind':{const d=new Date(String(g.at||''));if(isNaN(d)||d<new Date())return null;if(!LN)return{text:'Reminders work in the phone app'};LN.schedule({notifications:[{id:2000+Math.floor(Math.random()*900),title:'Reminder',body:String(g.text||''),channelId:'madar',smallIcon:'ic_stat_madar',schedule:{at:d,allowWhileIdle:true}}]}).catch(()=>{});return'Reminder set for '+fmtDate(ymd(d))+' at '+pad(d.getHours())+':'+pad(d.getMinutes())}
   case'request_feature':{if(!g.title)return null;const id='f_'+gid();put(id,{kind:'feature',title:String(g.title),details:String(g.details||''),status:'requested',created:Date.now()});UNDO.push({id,before:null});return'Queued feature: '+g.title}
  }return null}
+function profileText(){const p=S.docs.profile;return(p&&p.summary)||st().about||''}
+function convo(){return arr((S.docs.convo||{}).turns)}
+function saveConvo(q,reply,done){const t=convo().concat([{role:'user',text:q,at:Date.now()},{role:'madar',text:reply,done:done||[],at:Date.now()}]).slice(-80);put('convo',{kind:'convo',turns:t})}
+async function talkSend(text,mode){text=String(text||'').trim();if(!text)return;if(!S.sample){open({t:'setup'});return}
+ const T=S.talk;T.status='thinking';T.heard=text;T.last=null;T.typing=false;paint();
+ const conv=convo().slice(-8).map(x=>(x.role==='user'?'User: ':'Madar: ')+x.text).join('\n');
+ const v=await ai('talk',PROMPT.talk(text,conv,mode),'default');
+ if(!v){T.status='idle';paint();return}
+ UNDO=[];const done=arr(v.actions).slice(0,12).map(a=>{try{return runAction(a)}catch(e){return null}}).filter(Boolean).map(r=>typeof r==='string'?{text:r}:r);
+ const reply=String(v.reply||'');T.last={q:text,reply,done,lang:v.lang||'en',hat:v.hat||'assistant',canUndo:done.some(d=>!d.links)};
+ saveConvo(text,reply,done.map(d=>d.text));
+ T.status='speaking';paint();await speak(reply,v.lang);if(T.status==='speaking')T.status='idle';paint();
+ if(v.expectsAnswer&&st().autoListen!==false&&top()&&top().t==='talk'&&T.status==='idle')voiceStart('talk',x=>talkSend(x))}
 function phoneOf(n,p){if(p&&String(p).replace(/[^0-9+]/g,'').length>5)return String(p).replace(/[^0-9+]/g,'');const q=String(n||'').toLowerCase().trim();if(!q)return'';const m=(st().people||[]).find(x=>String(x.name).toLowerCase()===q)||(st().people||[]).find(x=>String(x.name).toLowerCase().includes(q)||q.includes(String(x.name).toLowerCase()));return m&&m.phone?String(m.phone).replace(/[^0-9+]/g,''):''}
 function undoAll(){const u=UNDO.slice().reverse();UNDO=[];u.forEach(x=>{if(x.before)put(x.id,x.before);else del(x.id)});toast('Undone')}
 
-/* voice: Android speech recognition (on the phone, free) */
-async function micStart(field){if(!SR)return;const s=top();if(!s)return;
- try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted'){p=await SR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Microphone not allowed');return}}
-  S.mic='listening';S.micF=field;paint();
-  const r=await SR.start({language:st().lang||'ar-MA',maxResults:1,prompt:'Speak to Madar',partialResults:false,popup:true});
-  const txt=((r&&r.matches)||[])[0]||'';S.mic='idle';
-  if(txt){const cur=String(s.d[field]||'');s.d[field]=cur?cur+' '+txt:txt;paint();if(s.t==='item'&&!s.d.parsed&&field==='text'&&S.sample)ACT.parse()}else paint()}
- catch(e){S.mic='idle';paint();toast('I didn’t catch that. Try again.')}}
+/* voice: keeps listening until you tap stop. Android ends a recognition after each pause,
+   so Madar restarts it at once and stitches the pieces together. */
+const V={on:false,stopping:false,buf:'',part:'',field:null,onDone:null,since:0,ended:0,heard:0,waitFinal:false,starting:false,finalWait:null};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function voiceLive(){const n=document.getElementById('vlive');if(!n)return;const t=(V.buf+' '+V.part).trim();n.textContent=t||'Listening…'}
+function commitPart(){if(V.part){V.buf=(V.buf?V.buf+' ':'')+V.part;V.part=''}}
+async function srStart(){if(!V.on||V.starting)return;V.starting=true;V.waitFinal=false;V.since=Date.now();
+ try{await SR.start({language:st().lang||'ar-MA',maxResults:1,partialResults:true,popup:false})}catch(e){}finally{V.starting=false}}
+function voiceListeners(){if(!SR||V.ready)return;V.ready=true;
+ try{SR.addListener('partialResults',d=>{const m=((d&&d.matches)||[])[0]||'';
+  if(V.stopping){if(m)V.part=m;if(V.finalWait)V.finalWait();return}
+  if(!V.on)return;if(m)V.part=m;V.heard=Date.now();voiceLive();
+  if(V.waitFinal){V.waitFinal=false;commitPart();srStart()}})}catch(e){}
+ try{SR.addListener('listeningState',d=>{if(!V.on||!d)return;if(d.status==='started')V.heard=Date.now();if(d.status==='stopped'){V.waitFinal=true;V.ended=Date.now()}})}catch(e){}}
+async function voiceLoop(){while(V.on){await sleep(600);if(!V.on||V.starting)continue;
+ if(Date.now()-V.heard>90000){toast('Stopped listening after a long silence');voiceStop();break}
+ let l=true;try{l=!!(await SR.isListening()).listening}catch(e){}if(!V.on)break;
+ if(!l&&Date.now()-V.since>800&&(!V.waitFinal||Date.now()-V.ended>1500)){commitPart();voiceLive();srStart()}}}
+async function voiceStart(field,onDone){if(!SR){toast('Voice isn’t available on this phone');return}if(V.on||V.stopping)return;
+ try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted'){p=await SR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Microphone not allowed');return}}}catch(e){}
+ voiceListeners();if(TTS)TTS.stop().catch(()=>{});
+ Object.assign(V,{on:true,buf:'',part:'',field,onDone:onDone||null,heard:Date.now(),waitFinal:false});
+ S.mic='listening';S.micF=field;if(S.talk&&field==='talk')S.talk.status='listening';paint();srStart();voiceLoop()}
+async function voiceStop(){if(!V.on)return;let l=false;try{l=!!(await SR.isListening()).listening}catch(e){}
+ const wait=l||V.waitFinal;V.on=false;V.stopping=true;try{await SR.stop()}catch(e){}
+ if(wait)await new Promise(r=>{V.finalWait=r;setTimeout(r,1300)});
+ V.finalWait=null;V.stopping=false;commitPart();S.mic='idle';const t=V.buf.trim(),cb=V.onDone,f=V.field;V.buf='';V.part='';
+ if(S.talk&&f==='talk')S.talk.status='idle';paint();if(cb)cb(t)}
+function micStart(field){if(V.on){voiceStop();return}if(field==='dump'){voiceStart('dump',t=>{if(t&&S.intake){S.intake.dump=(S.intake.dump?S.intake.dump+' ':'')+t;saveIntakeDraft();paint()}});return}voiceStart(field,t=>{if(!t)return;const x=top();if(!x||!x.d)return;const cur=String(x.d[field]||'');x.d[field]=cur?cur+' '+t:t;paint()})}
+/* Madar speaks back, in the language of the reply */
+const VOICE_OK={};
+async function speak(text,lang){if(!TTS||st().mute||!text)return;const l=lang==='ar'?'ar':lang==='fr'?'fr-FR':'en-US';
+ if(VOICE_OK[l]===undefined){try{VOICE_OK[l]=!!(await TTS.isLanguageSupported({lang:l})).supported}catch(e){VOICE_OK[l]=true}}
+ if(!VOICE_OK[l]){if(!VOICE_OK['w'+l]){VOICE_OK['w'+l]=1;toast(l==='ar'?'Your phone has no Arabic voice yet. Settings › Voice › Install voices':'This language has no voice on your phone yet')}return}
+ try{await TTS.speak({text:String(text).replace(/[*#_`>]/g,'').slice(0,2500),lang:l,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}catch(e){}}
 
 /* actions */
 const ACT={
  go:d=>{S.view=d.v;S.sheets=[];paint();scrollTo(0,0)},
- close:()=>{S.sheets.pop();paint()},
+ close:()=>{if(V.on){V.onDone=null;voiceStop()}if(TTS&&S.talk&&S.talk.status==='speaking'){TTS.stop().catch(()=>{});S.talk.status='idle'}S.sheets.pop();paint()},
  sheet:d=>open({t:d.s,id:d.id||null}),
  done:d=>complete(d.id),
  edit:d=>{const t=S.docs[d.id];if(t)open({t:'item',id:t.id,d:{...clone(t),parsed:true,body:t.body||''}})},
@@ -365,10 +468,34 @@ const ACT={
  agent:async()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Ask or tell Madar something');return}
   const v=await ai('agent',PROMPT.agent(x,s.d.mode||'assistant'),'default');if(!v)return;UNDO=[];const done=arr(v.actions).slice(0,12).map(a=>{try{return runAction(a)}catch(e){return null}}).filter(Boolean).map(r=>typeof r==='string'?{text:r}:r);
   s.d.log=[{q:x,reply:String(v.reply||''),done}].concat(s.d.log||[]).slice(0,4);s.d.text='';s.d.canUndo=done.some(d=>!d.links);paint()},
+ talkTap:()=>{const T=S.talk;if(V.on){voiceStop();return}if(T.status==='speaking'){if(TTS)TTS.stop().catch(()=>{});T.status='idle';paint();return}if(T.status==='thinking')return;voiceStart('talk',x=>talkSend(x))},
+ talkGo:()=>{open({t:'talk'});if(!S.sample){open({t:'setup'});return}const T=S.talk;if(!V.on&&T.status!=='thinking')voiceStart('talk',x=>talkSend(x))},
+ talkType:()=>{S.talk.typing=!S.talk.typing;paint()},
+ talkSendTyped:()=>{const s=top(),x=String(s.d.text||'').trim();if(!x){toast('Write something first');return}s.d.text='';talkSend(x)},
+ vlang:d=>{setS(x=>{x.lang=d.v})},
+ mute:()=>{setS(x=>{x.mute=!x.mute});if(TTS)TTS.stop().catch(()=>{})},
+ autoL:()=>{setS(x=>{x.autoListen=x.autoListen===false})},
+ ttsInstall:()=>{if(TTS)TTS.openInstall().catch(()=>toast('Open Settings › Text-to-speech on your phone'));for(const k in VOICE_OK)delete VOICE_OK[k]},
+ talkUndo:()=>{undoAll();if(S.talk.last)S.talk.last.canUndo=false;paint()},
+ manualAdd:()=>{S.sheets.pop();ACT.cap({type:'task'})},
  openu:d=>{const u=d.u||'';if(MSYS)MSYS.openUrl({url:u}).catch(()=>toast('Couldn’t open that'));else window.open(u,'_blank')},
  cal:d=>{const p=S.calq[+d.i];if(!p)return;if(MSYS)MSYS.addEvent(p).catch(()=>toast('No calendar app found'));else toast('Calendar works in the phone app')},
  copy:async d=>{try{await navigator.clipboard.writeText(d.t||'');toast('Copied')}catch(e){toast('Couldn’t copy')}},
  mode:d=>{const s=top();s.d.mode=d.v;paint()},
+ inTab:d=>{S.intake.tab=d.v;paint()},
+ inCopy:async()=>{try{await navigator.clipboard.writeText(AI_PROMPT);toast('Prompt copied. Paste it in your AI.')}catch(e){if(SHARE)SHARE.share({title:'Madar profile prompt',text:AI_PROMPT}).catch(()=>{});else toast('Couldn’t copy')}},
+ inShare:()=>{if(SHARE)SHARE.share({title:'Madar profile prompt',text:AI_PROMPT,dialogTitle:'Send to your AI'}).catch(()=>{})},
+ inFileDel:d=>{S.intake.files.splice(+d.i,1);paint()},
+ inBuild:async()=>{const I=S.intake;const qa=QS.map(([k,l])=>I.q[k]&&String(I.q[k]).trim()?l+': '+String(I.q[k]).trim():'').filter(Boolean).join('\n');
+  if(!String(I.dump||'').trim()&&!qa&&!String(I.imp||'').trim()&&!I.files.length){toast('Tell Madar something first');return}if(!S.sample){open({t:'setup'});return}
+  saveIntakeDraft();S.busy.profile=true;paint();
+  const prompt=PROMPT.profile({dump:String(I.dump||'').trim(),qa,imp:String(I.imp||'').trim(),files:I.files.map(f=>f.name).join(', ')});
+  const content=I.files.map(f=>f.pdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:f.data}}:{type:'image',source:{type:'base64',media_type:'image/jpeg',data:f.data}}).concat([{type:'text',text:prompt+'\n\nReply with the JSON only.'}]);
+  try{const v=parseJ(await claude(content,'complex',8000));S.intake.result=normProfile(v);open({t:'intakeReview'})}
+  catch(e){const c=e&&e.code;toast(c==='no_credit'?'Your Claude balance is empty':c==='bad_key'?'Your Claude key was refused':c==='invalid_json'?'Madar got a confusing answer. Try again.':'Couldn’t reach Claude. Try again.')}
+  finally{S.busy.profile=false;paint()}},
+ irTog:d=>{const r=S.intake.result;r.use[d.k]=!r.use[d.k];paint()},
+ irApply:()=>{applyProfile(S.intake.result);S.intake.result=null;S.sheets=[];S.view='today';paint();toast('Madar is set up for you')},
  undo:()=>{undoAll();const s=top();if(s&&s.d)s.d.canUndo=false;paint()},
  feat:async()=>{const s=top(),x=String(s.d.ftext||'').trim();if(!x){toast('Describe the change first');return}const v=await ai('feat',PROMPT.feature(x),'default');if(!v)return;
   put('f_'+gid(),{kind:'feature',title:String(v.title||x.slice(0,50)),details:String(v.details||x),status:v.feasibleNow===false?'declined':'requested',note:v.feasibleNow===false?String(v.why||''):'',wish:x,created:Date.now()});s.d.ftext='';paint();toast(v.feasibleNow===false?'Saved, with a note on what it needs':'Request queued for Claude')},
@@ -406,13 +533,13 @@ const ACT={
  obAI:async()=>{if(!S.ob.text.trim()){toast('Describe your life first');return}const v=await ai('ob',PROMPT.onboard(S.ob.text),'complex');if(!v)return;S.ob.plan={hours:Math.max(10,Math.min(70,Math.round(+v.hours||40))),areas:arr(v.areas).slice(0,8).map(a=>({name:String(a.name||''),tpl:TPL[a.tpl]?a.tpl:'blank',weight:Math.max(1,Math.round(+a.weight||5)),neglectDays:Math.max(1,Math.round(+a.neglectDays||7)),projects:arr(a.projects).slice(0,4).map(p=>({name:String(p.name||''),stages:arr(p.stages).map(String)}))})).filter(a=>a.name)};paint()},
  obMake:()=>{const p=S.ob.plan;put('settings',{kind:'settings',start:today(),hours:p.hours,habits:[{id:'water',name:'Water',type:'count',target:8},{id:'sleep',name:'Sleep on time',type:'check'}]});p.areas.forEach((a,i)=>{const id='a_'+gid();put(id,{kind:'area',name:a.name,tpl:a.tpl,weight:a.weight,neglectDays:a.neglectDays,color:COLORS[i%COLORS.length],last:today(),created:Date.now()+i});a.projects.forEach(x=>x.name&&newProject(id,x.name,x.stages))});S.ob.plan=null}
 };
-function open(s){s.d=s.d||{};if(s.t==='areaEdit'){const a=A(s.id);s.d={name:a.name,tpl:a.tpl||'blank',weight:a.weight,neglectDays:a.neglectDays||7,color:col(a)}}
+function open(s){s.d=s.d||{};if(s.t==='ask')s.t='talk';if(s.t==='talk'){S.talk=S.talk||{status:'idle'}}if(s.t==='intake'){loadIntake()}if(s.t==='areaEdit'){const a=A(s.id);s.d={name:a.name,tpl:a.tpl||'blank',weight:a.weight,neglectDays:a.neglectDays||7,color:col(a)}}
  if(s.t==='newArea')s.d={name:'',desc:'',tpl:'creative',weight:10,neglect:7};if(s.t==='newProject'){s.aid=s.id;s.d={name:'',desc:''}}if(s.t==='ask')s.d={text:'',log:[],mode:'assistant'};if(s.t==='settings'){const c=sch();s.d={uname:st().name||'',about:st().about||'',htype:'check',htarget:8,ftext:'',key:'',s_morning:c.morning,s_check1:c.checks[0]||'',s_check2:c.checks[1]||'',s_evening:c.evening,s_bed:c.bed,s_quietEnd:c.quietEnd}}if(s.t==='ask'&&s.mode)s.d.mode=s.mode;S.sheets.push(s);paint()}
 
 /* views */
 const chip=(on,label,a,attrs,c)=>`<button class="chip${on?' on':''}" ${c?`style="--c:${c}"`:''} data-a="${a}" ${attrs||''}>${esc(label)}</button>`;
 const busy=(k,m)=>S.busy[k]?`<p class="thinking">${esc(m)}</p>`:'';
-const micBtn=(f,big)=>S.dict?`<button class="mic${big?' big':''}${S.mic!=='idle'&&S.micF===f?' on':''}" data-a="mic" data-f="${f}" aria-label="${S.mic!=='idle'&&S.micF===f?'Stop listening':'Dictate'}">${ic('mic',big?28:22)}</button>`:'';
+const micBtn=(f,big)=>S.dict?`<button class="mic${big?' big':''}${V.on&&V.field===f?' on':''}" data-a="mic" data-f="${f}" aria-label="${S.mic!=='idle'&&S.micF===f?'Stop listening':'Dictate'}">${ic('mic',big?28:22)}</button>`:'';
 const stepper=(a,attrs,val,suf)=>`<span class="row"><span class="step"><button data-a="${a}" ${attrs} data-v="-1" aria-label="Decrease">−</button><button data-a="${a}" ${attrs} data-v="1" aria-label="Increase">+</button></span><b class="num">${val}${suf||''}</b></span>`;
 const navbar=(t,right)=>`<div class="nav"><button class="lnk" data-a="close">Cancel</button><span class="t">${esc(t)}</span>${right||'<span></span>'}</div>`;
 function tRow(t,why=true){const a=A(t.areaId),p=P(t.projectId),c=col(a);return`<div class="li"><button class="chk${t.done?' on':''}" style="--c:${c}" data-a="done" data-id="${esc(t.id)}" aria-label="${t.done?'Mark not done':'Complete'}">${t.done?ic('check',16,3):''}</button><button class="tb" data-a="edit" data-id="${esc(t.id)}"><span class="tt${t.done?' x':''}">${esc(t.title)}</span><span class="cap">${t.type==='event'?'Event · ':''}${esc(a?a.name:'No area')}${p?' · '+esc(p.name):''}${why?' · '+esc(reason(t)):''}</span></button></div>`}
@@ -442,7 +569,7 @@ function vToday(){const as=AR();if(!as.length)return vOnboard();const h=new Date
  <button class="card" data-a="go" data-v="balance"><span class="rings">${rings(118)}<span class="leg"><span><span class="cap">Focus</span><br><b class="num" style="color:#FF9F0A">${fmtH(v.fd)}<span class="cap" style="font-size:15px"> / ${fmtH(v.fe)}</span></b></span><span><span class="cap">Balance</span><br><b class="num" style="color:#0A84FF">${v.bi==null?'—':v.bi+'%'}</b></span><span><span class="cap">Habits</span><br><b class="num" style="color:#30D158">${v.hd}<span class="cap" style="font-size:15px"> / ${v.hn}</span></b></span></span></span>
  ${beh[0]?`<span class="cap row" style="color:var(--red)"><span class="dot" style="background:${col(beh[0].a)}"></span>${esc(beh[0].a.name)}: ${esc(beh[0].s.l)}</span>`:`<span class="cap">Every area is on track this week</span>`}</button>
  ${banners()}
- ${S.sample?`<button class="ask" data-a="sheet" data-s="ask">${ic('spark',18)}<span>Ask Madar or tell it what to change</span>${S.dict?ic('mic',20):''}</button>`:''}
+ ${S.sample?`${profileText()?'':`<button class="card" style="text-align:start;width:100%" data-a="sheet" data-s="intake"><p class="cap" style="color:var(--tint)">Start here</p><p style="font-weight:600;font-size:17px">Tell Madar who you are</p><p class="cap">Talk, answer questions, add your CV or bring a profile from your own AI. Madar sets itself up around you.</p></button>`}<button class="ask" data-a="talkGo">${ic('spark',18)}<span>Talk to Madar</span>${ic('mic',20)}</button>`:''}
  ${aiCard()}
  <section class="sec"><div class="sech"><h2>Priorities</h2><span class="cap">Picked by your balance</span></div><div class="list">${pk.length?pk.map(t=>tRow(t)).join(''):`<p class="empty">Nothing here yet. Tap + to add, or let Madar plan your day.</p>`}<button class="li flat" data-a="sheet" data-s="all" style="color:var(--tint)"><span style="flex:1">Everything for today</span><span class="cap num">${cnt}</span>${ic('chev',16)}</button></div></section>
  ${habHTML()}`}
@@ -515,9 +642,10 @@ function sSettings(s){const d=s.d,hs=st().habits||[],fe=FE(),c=sch(),pp=st().peo
  <div class="li flat"><span class="cap" style="flex:1">${keyOn?'Madar’s brain is on. The key stays on this phone.':'Create a key in the Claude Console, then paste it here.'}</span><button class="lnk" style="font-size:15px" data-a="openu" data-u="https://platform.claude.com/settings/keys">Console</button></div></div></section>
  <section class="sec"><h2 style="padding:0 4px">Phone</h2><div class="list">${perm(pr.notif==='granted','Notifications','pNotif')}${perm(pr.exact==='granted','Exact timing for check-ins','pExact')}${perm(pr.battery===true,'Run in the background','pBattery')}</div><p class="cap" style="padding:0 4px">Allow all three so Madar can reach you on time, even when the app is closed.</p></section>
  <section class="sec"><h2 style="padding:0 4px">Secretary</h2><div class="list"><div class="li flat"><span style="flex:1">Proactive messages</span><button class="chip${c.on?' on':''}" data-a="schOn">${c.on?'On':'Off'}</button></div>${tm('morning','Morning brief')}${tm('check1','Check-in')}${tm('check2','Second check-in')}${tm('evening','Tomorrow’s plan')}${tm('bed','Bedtime')}${tm('quietEnd','Quiet until')}<div class="li flat"><span style="flex:1">Extra nudges a day, at most</span>${stepper('maxN','',c.maxNudges)}</div><button class="li flat" data-a="saveSch" style="color:var(--tint);font-weight:600">Save schedule</button></div></section>
- <section class="sec"><h2 style="padding:0 4px">Voice</h2>${S.noVoice?'<p class="cap" style="padding:0 4px;color:var(--red)">Speech recognition isn’t available on this phone. Install or update the Google app, then reopen Madar.</p>':''}<div class="seg">${[['ar-MA','Arabic'],['fr-FR','French'],['en-US','English']].map(([k,l])=>`<button class="${(st().lang||'ar-MA')===k?'on':''}" data-a="lang" data-v="${k}">${l}</button>`).join('')}</div></section>
+ <section class="sec"><h2 style="padding:0 4px">Voice</h2>${S.noVoice?'<p class="cap" style="padding:0 4px;color:var(--red)">Speech recognition isn’t available on this phone. Install or update the Google app, then reopen Madar.</p>':''}<div class="seg">${[['ar-MA','Arabic'],['fr-FR','French'],['en-US','English']].map(([k,l])=>`<button class="${(st().lang||'ar-MA')===k?'on':''}" data-a="lang" data-v="${k}">${l}</button>`).join('')}</div><p class="cap" style="padding:0 4px">The language you speak in. Madar answers in the language you use.</p>
+ <div class="list"><button class="li" data-a="mute"><span style="flex:1">Madar speaks its answers</span><span class="tog${st().mute?'':' on'}"></span></button><button class="li" data-a="autoL"><span style="flex:1">Listen again when Madar asks you something</span><span class="tog${st().autoListen===false?'':' on'}"></span></button><button class="li" data-a="ttsInstall"><span style="flex:1">Install voices</span><span class="cap">Arabic, French</span></button></div></section>
  <section class="sec"><h2 style="padding:0 4px">You</h2><div class="list"><div class="li flat"><input id="un" class="f" style="padding:0;background:none;box-shadow:none" data-f="uname" placeholder="Your name" value="${esc(d.uname)}"><button class="lnk b" data-a="setName">Save</button></div><div class="li flat"><span style="flex:1">Focus hours a week</span>${stepper('hours','',st().hours)}</div></div>
- <div class="card"><label class="cap" for="ab">About you, for Claude: your work, your goals, your artistic direction, how you like to be spoken to</label><textarea id="ab" class="f" style="background:var(--card2)" data-f="about">${esc(d.about||'')}</textarea><button class="btn sm" data-a="saveAbout">Save</button></div></section>
+ <div class="card"><p class="cap">What Madar knows about you</p><p class="ut" style="white-space:pre-line;font-size:15px">${esc(profileText()||'Nothing yet.')}</p><button class="btn" data-a="sheet" data-s="intake">${profileText()?'Update my profile':'Get to know me'}</button></div></section>
  <section class="sec"><h2 style="padding:0 4px">People</h2><div class="list">${pp.map(p=>`<div class="li flat"><span style="flex:1">${esc(p.name)}<br><span class="cap">${esc([p.role,p.phone].filter(Boolean).join(' · '))}</span></span><button class="lnk" style="font-size:15px;color:var(--red)" data-a="pDel" data-id="${esc(p.id)}">Remove</button></div>`).join('')}
  <div class="li flat" style="flex-wrap:wrap;gap:8px"><input id="pn" class="f" style="flex:1 1 120px;padding:0;background:none;box-shadow:none" data-f="pname" placeholder="Name" value="${esc(d.pname||'')}"><input id="pph" type="tel" class="f" style="flex:1 1 120px;padding:0;background:none;box-shadow:none" data-f="pphone" placeholder="Phone, with country code" value="${esc(d.pphone||'')}"><input id="pro" class="f" style="flex:1 1 120px;padding:0;background:none;box-shadow:none" data-f="prole" placeholder="Role" value="${esc(d.prole||'')}"><button class="lnk b" data-a="pAdd">Add</button></div></div></section>
  <section class="sec"><h2 style="padding:0 4px">Habits</h2><div class="list">${hs.map(h=>`<div class="li flat"><span style="flex:1">${esc(h.name)}<br><span class="cap">${h.type==='count'?'Count to '+(+h.target||8):'Check'}${h.days?' · '+h.days.map(n=>DAYS[n].slice(0,3)).join(' '):' · Daily'}${h.at?' · '+esc(h.at):''}</span></span><button class="lnk" style="font-size:15px;color:var(--red)" data-a="habDel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}
@@ -568,15 +696,84 @@ function sAreaEdit(s){const d=s.d;return`${navbar('Edit area',`<button class="ln
  <div class="fl"><span class="cap">Colour</span><div class="chips">${COLORS.map(c=>`<button class="chip" style="width:44px;height:44px;padding:0;justify-content:center;border-radius:50%;background:${c};box-shadow:${d.color===c?'0 0 0 3px var(--sheet),0 0 0 5px '+c:'none'}" data-a="aEdit" data-k="color" data-v="${c}" aria-label="Colour ${c}"></button>`).join('')}</div></div>
  <button class="btn dng" data-a="aDel">${d.cd?'Tap again: deletes the area, its projects and tasks':'Delete area'}</button>`}
 function sAdv(s){const p=P(s.id);if(!p)return'';return`<p class="lt" style="font-size:26px;padding-top:8px">Did ${esc(p.name)} move on?</p><p class="sub">You finished a task that moves this project. Is “${esc(p.stages[p.stage])}” complete?</p><div class="grid2"><button class="btn pri" data-a="stage" data-id="${esc(p.id)}" data-v="1">Yes, next stage</button><button class="btn" data-a="close">Not yet</button></div>`}
+const QS=[['basics','Basics: name, age, city, languages'],['work','Work and roles'],['projects','Projects in progress: what, current stage, next deadline'],['goals','Goals: this year and in five years'],['priorities','What matters most right now, in order'],['rhythm','Daily rhythm: wake, sleep, best focus hours, fixed commitments'],['health','Health and habits you want to keep'],['learning','Skills you are building'],['taste','Creative direction: influences, style, ambitions'],['people','People you work with: name and role'],['tone','How Madar should speak to you, and how often']];
+const AI_PROMPT=`I use a personal life-system app called Madar. Please write my profile for it, based on everything you know about me from our conversations. Use these headings and be specific (names, dates, numbers). Leave out anything you are not sure about.
+1. Basics: name, age, city, languages
+2. Work and roles
+3. Current projects: name, what it is, current stage, next deadline
+4. Goals: this year and in five years
+5. Priorities right now, in order, with a rough share of my week for each
+6. Daily rhythm: wake, sleep, best focus hours, fixed commitments
+7. Health and habits I want to keep
+8. Skills I am building
+9. Creative direction: influences, style, ambitions
+10. Key people: name and role
+11. How I like to be spoken to
+12. Open tasks and deadlines I have mentioned`;
+function loadIntake(){if(S.intake)return;let d={};try{d=JSON.parse(loc('madar.intake')||'{}')}catch(e){}S.intake={tab:'talk',dump:d.dump||'',q:d.q||{},imp:d.imp||'',files:[],result:null}}
+function saveIntakeDraft(){const I=S.intake;if(I)setLoc('madar.intake',JSON.stringify({dump:I.dump,q:I.q,imp:I.imp}))}
+function normProfile(v){v=v||{};const p=v.profile||{};return{profile:{summary:String(p.summary||''),name:p.name||null,age:p.age||null,city:p.city||null,languages:arr(p.languages).map(String),tone:String(p.tone||''),wake:/^\d{2}:\d{2}$/.test(p.wake||'')?p.wake:null,sleep:/^\d{2}:\d{2}$/.test(p.sleep||'')?p.sleep:null},
+ hours:+v.hours>0?Math.round(+v.hours):null,areas:arr(v.areas).filter(a=>a&&a.name).map(a=>({name:String(a.name),tpl:TPL[a.tpl]?a.tpl:'blank',weight:Math.max(0,Math.round(+a.weight||0)),neglectDays:Math.max(1,Math.round(+a.neglectDays||7)),match:A(a.match)?a.match:null,projects:arr(a.projects).filter(p=>p&&p.name).map(p=>({name:String(p.name),stages:arr(p.stages).map(String),stage:Math.max(0,Math.round(+p.stage||0)),match:P(p.match)?p.match:null}))})),
+ tasks:arr(v.tasks).filter(t=>t&&t.title).map(t=>({title:String(t.title),area:String(t.area||''),project:t.project?String(t.project):null,due:okDate(t.due)?t.due:null,dur:durOk(t.dur)})),
+ habits:arr(v.habits).filter(h=>h&&h.name),people:arr(v.people).filter(x=>x&&x.name),use:{profile:true,areas:true,tasks:true,habits:true,people:true,rhythm:true}}}
+function hmAdd(hm,min){const m=/^(\d{2}):(\d{2})$/.exec(hm||'');if(!m)return null;let t=(+m[1])*60+(+m[2])+min;t=((t%1440)+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}
+function applyProfile(r){const u=r.use;
+ if(u.profile)put('profile',{kind:'profile',...r.profile,updated:Date.now()});
+ setS(x=>{if(u.profile&&r.profile.name)x.name=String(r.profile.name).split(' ')[0];if(u.areas&&r.hours)x.hours=Math.max(5,Math.min(80,r.hours));
+  if(u.rhythm&&(r.profile.wake||r.profile.sleep)){const c=sch(),w=r.profile.wake,sl=r.profile.sleep;x.sched={...c,morning:w?hmAdd(w,30):c.morning,quietEnd:w||c.quietEnd,evening:sl?hmAdd(sl,-120):c.evening,bed:sl?hmAdd(sl,-15):c.bed}}
+  if(u.habits)r.habits.forEach(h=>{if(!(x.habits||[]).some(y=>String(y.name).toLowerCase()===String(h.name).toLowerCase()))x.habits=(x.habits||[]).concat([{id:'h'+gid(),name:String(h.name),type:h.type==='count'?'count':'check',target:h.type==='count'?Math.max(1,+h.target||1):undefined,days:Array.isArray(h.days)&&h.days.length?h.days.map(Number):undefined,at:/^\d{2}:\d{2}$/.test(h.at||'')?h.at:undefined}])});
+  if(u.people)r.people.forEach(p=>{if(!(x.people||[]).some(y=>String(y.name).toLowerCase()===String(p.name).toLowerCase()))x.people=(x.people||[]).concat([{id:'c'+gid(),name:String(p.name),role:String(p.role||''),phone:String(p.phone||'')}])})});
+ const areaByName={};AR().forEach(a=>{areaByName[String(a.name).toLowerCase()]=a.id});
+ if(u.areas){r.areas.forEach((a,i)=>{let id=a.match||areaByName[a.name.toLowerCase()];
+   if(id&&A(id))put(id,{...A(id),weight:a.weight||A(id).weight,neglectDays:a.neglectDays||A(id).neglectDays});
+   else{id='a_'+gid();const used=AR().map(col);put(id,{kind:'area',name:a.name,tpl:a.tpl,weight:a.weight,neglectDays:a.neglectDays,color:COLORS.find(c=>!used.includes(c))||COLORS[i%COLORS.length],last:today(),created:Date.now()+i})}
+   areaByName[a.name.toLowerCase()]=id;
+   a.projects.forEach(p=>{const q=P(p.match)||PR(id).find(z=>String(z.name).toLowerCase()===p.name.toLowerCase());
+    if(q){const stg=(q.stages||[]).length?q.stages:p.stages;put(q.id,{...q,stages:stg,stage:Math.min(p.stage,stg.length)})}
+    else{const pid=newProject(id,p.name,p.stages);const z=P(pid);put(pid,{...z,stage:Math.min(p.stage,(z.stages||[]).length)})}})});
+  const as=AR(),sum=as.reduce((x,a)=>x+a.weight,0);if(sum>0&&sum!==100)as.forEach(a=>put(a.id,{...a,weight:Math.round(a.weight*100/sum)}))}
+ if(u.tasks)r.tasks.forEach(t=>{const key=t.area.toLowerCase(),aid=areaByName[key]||((AR().find(a=>String(a.name).toLowerCase().includes(key)||key.includes(String(a.name).toLowerCase()))||AR()[0]||{}).id);if(!aid)return;const pr=t.project?PR(aid).find(q=>String(q.name).toLowerCase()===t.project.toLowerCase()):null;newItem({title:t.title,areaId:aid,projectId:pr?pr.id:null,due:t.due,dur:t.dur})});
+ setLoc('madar.intake','{}');reschedule()}
+function sTalk(s){const T=S.talk,st0=T.status,mute=!!st().mute,lang=st().lang||'ar-MA';
+ const icon=st0==='listening'?ic('check',52,2.4):st0==='thinking'?ic('spark',52,1.6):st0==='speaking'?'<svg width="52" height="52" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>':ic('mic',56,1.8);
+ const label={idle:'Tap and talk to Madar',listening:'Listening. Tap when you’re done',thinking:'Thinking',speaking:'Speaking. Tap to stop'}[st0];
+ const L=T.last;
+ return`<div class="nav"><button class="lnk" data-a="close">Close</button><span class="t">Madar</span><button class="lnk" data-a="sheet" data-s="convo">History</button></div>
+ <div class="talk"><button class="orb ${st0}" data-a="talkTap" aria-label="${esc(label)}">${icon}</button><p class="cap">${esc(label)}</p>
+ <p class="live ut" id="vlive">${st0==='listening'?esc((V.buf+' '+V.part).trim()||'Listening…'):st0==='thinking'?esc(T.heard||''):''}</p></div>
+ <div class="row sp"><div class="seg" style="flex:0 0 180px">${[['ar-MA','عربي'],['fr-FR','FR'],['en-US','EN']].map(([k,l])=>`<button class="${lang===k?'on':''}" data-a="vlang" data-v="${k}">${l}</button>`).join('')}</div><button class="btn sm" data-a="mute">${mute?'Voice off':'Voice on'}</button></div>
+ ${L&&st0!=='thinking'?`<div class="card"><p class="reply ut">${esc(L.reply)}</p>${L.done.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${L.done.map(x=>`<div class="li flat" style="min-height:40px;font-size:15px;flex-wrap:wrap;align-items:flex-start"><span style="color:var(--green)">${ic('check',16,2.5)}</span><span class="ut" style="flex:1;white-space:pre-line">${esc(x.text)}</span>${(x.links||[]).length?`<span class="chips" style="width:100%;padding-left:28px">${x.links.map(l=>l.copy!=null?`<button class="btn sm" data-a="copy" data-t="${esc(l.copy)}">${esc(l.label)}</button>`:l.cal!=null?`<button class="btn sm pri" data-a="cal" data-i="${l.cal}">${esc(l.label)}</button>`:`<button class="btn sm pri" data-a="openu" data-u="${esc(l.url)}">${esc(l.label)}</button>`).join('')}</span>`:''}</div>`).join('')}</div>${L.canUndo?`<button class="btn sm" data-a="talkUndo">Undo</button>`:''}`:''}</div>`:''}
+ ${T.typing?`<div class="fl"><textarea id="tk" class="f" data-f="text" style="min-height:90px" placeholder="Write to Madar">${esc(s.d.text||'')}</textarea><button class="btn pri" data-a="talkSendTyped">${ic('up',20,2.4)} Send</button></div>`:''}
+ <div class="row sp"><button class="lnk" style="font-size:15px" data-a="talkType">${T.typing?'Hide keyboard':'Type instead'}</button><button class="lnk" style="font-size:15px" data-a="manualAdd">Add something by hand</button></div>`}
+function sConvo(){const c=convo().slice().reverse();return`${navbar('History')}${c.length?c.map(x=>`<div class="${x.role==='user'?'':'card'}" style="${x.role==='user'?'padding:4px 6px':''}"><p class="cap">${x.role==='user'?'You':'Madar'} · ${esc(new Date(x.at).toTimeString().slice(0,5))} ${esc(fmtDate(ymd(new Date(x.at))))}</p><p class="ut" style="white-space:pre-line">${esc(x.text)}</p>${(x.done||[]).length?`<p class="cap ut" style="color:var(--green)">${x.done.map(esc).join(' · ')}</p>`:''}</div>`).join(''):'<p class="empty">Nothing yet. Tap the orb and talk to Madar.</p>'}`}
+function sIntake(){const I=S.intake,t=I.tab;return`${navbar('Get to know you')}
+ <p class="lt" style="font-size:28px">Tell Madar who you are</p><p class="sub">The more Madar knows, the better it plans, advises and speaks to you. Use one way or all four. Everything stays on this phone and goes to Claude only when Madar needs it.</p>
+ <div class="seg">${[['talk','Talk'],['qs','Questions'],['docs','Documents'],['ai','From your AI']].map(([k,l])=>`<button class="${t===k?'on':''}" data-a="inTab" data-v="${k}">${l}</button>`).join('')}</div>
+ ${t==='talk'?`<div class="card"><p class="cap">Speak or write freely: your life, work, projects and where they stand, deadlines, goals, priorities, routine, health, what you want to learn, your creative direction, the people around you.</p><textarea id="idump" class="f" style="background:var(--card2);min-height:220px" data-in="dump">${esc(I.dump)}</textarea><div class="row">${micBtn('dump')}<span class="cap">${V.on&&V.field==='dump'?'Listening… tap the mic to stop':'Tap the mic to dictate'}</span></div>${V.on&&V.field==='dump'?'<p class="live ut" id="vlive" style="font-size:15px;min-height:0">Listening…</p>':''}</div>`:''}
+ ${t==='qs'?QS.map(([k,l])=>`<div class="fl"><label class="cap" for="q_${k}">${esc(l)}</label><textarea id="q_${k}" class="f" style="min-height:70px" data-inq="${k}">${esc(I.q[k]||'')}</textarea></div>`).join(''):''}
+ ${t==='docs'?`<div class="card"><p class="cap">Add your CV, diplomas, a portfolio, a business plan or any document about you. PDFs and photos work.</p><label class="btn" for="docIn">${ic('img',20)} Add documents</label><input id="docIn" type="file" accept="application/pdf,image/*" multiple hidden>${I.files.length?`<div class="list" style="box-shadow:none;background:var(--card2)">${I.files.map((f,i)=>`<div class="li flat"><span class="ut" style="flex:1">${esc(f.name)}<br><span class="cap">${Math.round(f.size/1024)} KB</span></span><button class="lnk" style="color:var(--red);font-size:15px" data-a="inFileDel" data-i="${i}">Remove</button></div>`).join('')}</div>`:''}</div>`:''}
+ ${t==='ai'?`<div class="card"><p class="cap">If you use ChatGPT, Gemini or Claude, they may already know a lot about you. Copy this prompt, send it to your AI, then paste its answer here.</p><div class="note" style="white-space:pre-line;font-size:13px;max-height:180px;overflow:auto">${esc(AI_PROMPT)}</div><div class="grid2"><button class="btn" data-a="inCopy">Copy prompt</button><button class="btn" data-a="inShare">Send to my AI</button></div><label class="cap" for="iimp">Paste your AI’s answer</label><textarea id="iimp" class="f" style="background:var(--card2);min-height:160px" data-in="imp">${esc(I.imp)}</textarea></div>`:''}
+ ${S.busy.profile?'<p class="thinking">Madar is reading everything. This can take a minute.</p>':''}
+ <button class="btn pri" data-a="inBuild">${ic('spark',20)} Build my profile</button>`}
+function sIntakeReview(){const r=S.intake&&S.intake.result;if(!r)return`${navbar('Profile')}<p class="empty">Nothing to review.</p>`;const u=r.use,tog=(k,l)=>`<button class="chip${u[k]?' on':''}" data-a="irTog" data-k="${k}">${u[k]?'✓ ':''}${l}</button>`;
+ return`${navbar('Review',`<button class="lnk b" data-a="irApply">Apply</button>`)}
+ <p class="lt" style="font-size:28px">Here’s who Madar thinks you are</p>
+ <div class="card"><p class="cap">Profile</p><p class="ut" style="white-space:pre-line">${esc(r.profile.summary)}</p></div>
+ ${r.areas.length?`<section class="sec"><h2 style="padding:0 4px">Areas and weights</h2><div class="list">${r.areas.map(a=>`<div class="li flat"><span style="flex:1"><span class="ut">${esc(a.name)}</span><br><span class="cap">${a.match?'Updates your area':'New area'} · ${a.projects.map(p=>esc(p.name)).join(', ')||'no projects'}</span></span><b class="num">${a.weight}%</b></div>`).join('')}</div></section>`:''}
+ ${r.tasks.length?`<section class="sec"><h2 style="padding:0 4px">Tasks <span class="cap">${r.tasks.length}</span></h2><div class="list">${r.tasks.slice(0,12).map(x=>`<div class="li flat"><span class="ut" style="flex:1">${esc(x.title)}<br><span class="cap">${esc(x.area)}${x.due?' · '+esc(fmtDate(x.due)):''}</span></span></div>`).join('')}</div></section>`:''}
+ ${r.habits.length||r.people.length?`<p class="cap" style="padding:0 4px">${r.habits.length?'Habits: '+r.habits.map(h=>esc(h.name)).join(', ')+'. ':''}${r.people.length?'People: '+r.people.map(p=>esc(p.name)).join(', ')+'.':''}</p>`:''}
+ ${r.profile.wake||r.profile.sleep?`<p class="cap" style="padding:0 4px">Rhythm: wake ${esc(r.profile.wake||'?')}, sleep ${esc(r.profile.sleep||'?')}. Madar will time its check-ins around it.</p>`:''}
+ <section class="sec"><h2 style="padding:0 4px">What to apply</h2><div class="chips">${tog('profile','Profile')}${tog('areas','Areas and weights')}${tog('tasks','Tasks')}${tog('habits','Habits')}${tog('people','People')}${tog('rhythm','Daily rhythm')}</div></section>
+ <button class="btn pri" data-a="irApply">Apply to Madar</button>`}
 function sSetup(s){const d=s.d,pr=S.perm||{},keyOn=!!(loc('madar.key')||'').trim();
  const row=(ok,label,sub,act)=>`<div class="li flat"><span style="flex:1">${label}<br><span class="cap">${sub}</span></span>${ok?`<span class="cap row" style="color:var(--green)">${ic('check',16,2.5)} On</span>`:`<button class="lnk b" data-a="${act}">Allow</button>`}</div>`;
  return`<div class="nav"><span></span><span class="t">Welcome to Madar</span><button class="lnk b" data-a="setupDone">${keyOn?'Done':'Later'}</button></div>
  <p class="lt" style="font-size:28px">Two minutes, then Madar takes it from here</p>
  <section class="sec"><h2 style="padding:0 4px">1. Connect Claude</h2><div class="card">${keyOn?`<p class="row" style="color:var(--green);font-weight:600">${ic('check',20,2.5)} Claude is connected</p><p class="cap">The key is stored on this phone only.</p>`:`<label class="cap" for="sk">Paste the API key you created in the Claude Console</label><input id="sk" type="password" autocomplete="off" class="f" style="background:var(--card2)" data-f="key" placeholder="sk-ant-…" value="${esc(d.key||'')}">${d.err?`<p class="cap" style="color:var(--red)">${esc(d.err)}</p>`:''}${busy('key','Checking the key with Claude')}<button class="btn pri" data-a="testKey">Check and save</button><button class="lnk" style="font-size:15px" data-a="openu" data-u="https://platform.claude.com/settings/keys">Open the Claude Console</button>`}</div></section>
  <section class="sec"><h2 style="padding:0 4px">2. Let Madar reach you</h2><div class="list">${row(pr.notif==='granted','Notifications','Check-ins, reminders, tomorrow’s plan','pNotif')}${row(pr.exact==='granted','Exact timing','So check-ins arrive on the minute','pExact')}${row(pr.battery===true,'Run in the background','So the heartbeat keeps going when the app is closed','pBattery')}</div></section>
- <section class="sec"><h2 style="padding:0 4px">3. Tell Madar about you</h2><div class="card"><p class="cap">Optional, and you can do it later in Settings: a few lines about your work, your goals and your artistic direction help the Director and the Mentor speak to you, not to anyone.</p><button class="btn" data-a="sheet" data-s="settings">Write about me</button></div></section>
+ <section class="sec"><h2 style="padding:0 4px">3. Tell Madar about you</h2><div class="card"><p class="cap">Talk, answer questions, add your CV or bring a profile from your own AI. Madar sets up your areas, projects, tasks and rhythm from it. You can do it later from Settings.</p><button class="btn" data-a="sheet" data-s="intake">Get to know me</button></div></section>
  ${keyOn?`<button class="btn pri" data-a="setupDone">Start using Madar</button>`:''}`}
-const SH={setup:sSetup,item:itemForm,all:sAll,area:sArea,project:sProject,newProject:sNewProject,newArea:sNewArea,areaEdit:sAreaEdit,adv:sAdv,ask:sAsk,settings:sSettings};
+const SH={talk:sTalk,convo:sConvo,intake:sIntake,intakeReview:sIntakeReview,setup:sSetup,item:itemForm,all:sAll,area:sArea,project:sProject,newProject:sNewProject,newArea:sNewArea,areaEdit:sAreaEdit,adv:sAdv,ask:sAsk,settings:sSettings};
 
 /* render */
 function paint(){const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart,sh=document.querySelector('.sheet'),sy=sh?sh.scrollTop:0;
@@ -586,14 +783,15 @@ function paint(){const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.select
  document.getElementById('sheet').innerHTML=s&&SH[s.t]?`<div class="sheetbg${same?' still':''}"><div class="sheet" role="dialog" aria-modal="true"><span class="grab"></span>${SH[s.t](s)}</div></div>`:'';
  if(same){const n=document.querySelector('.sheet');if(n)n.scrollTop=sy}
  const tabs=[['today','home','Today'],['areas','grid','Areas'],['+','plus',''],['notebook','book','Notebook'],['balance','rings','Balance']];
- document.getElementById('tabs').innerHTML=tabs.map(([v,i,l])=>v==='+'?`<button class="plus" data-a="cap" aria-label="Add">${ic('plus',28,2.4)}</button>`:`<button class="${S.view===v?'on':''}" data-a="go" data-v="${v}">${ic(i,26,1.8)}${l}</button>`).join('');
+ document.getElementById('tabs').innerHTML=tabs.map(([v,i,l])=>v==='+'?`<button class="plus" data-a="talkGo" aria-label="Talk to Madar">${ic('mic',28,2)}</button>`:`<button class="${S.view===v?'on':''}" data-a="go" data-v="${v}">${ic(i,26,1.8)}${l}</button>`).join('');
  if(fid){const n=document.getElementById(fid);if(n&&n!==ae){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 document.addEventListener('click',e=>{if(e.target.classList&&e.target.classList.contains('sheetbg')){ACT.close();return}const el=e.target.closest('[data-a]');if(!el)return;const d={...el.dataset};
  if(d.a==='cap'){const s=top();if(s&&(s.t==='project'||s.t==='area')){const p=s.t==='project'?P(s.id):null;ACT.cap({type:d.type,a:p?p.areaId:s.id,p:p?p.id:''});return}}
  if(d.a==='f'&&d.x){const s=top();s.d.htarget=Math.max(1,(+s.d.htarget||8)+(+d.v));paint();return}
  const f=ACT[d.a];if(f)f(d,el)});
-document.addEventListener('input',e=>{const t=e.target,ds=t.dataset||{};if(ds.ob){S.ob[ds.ob]=t.value;return}if(!ds.f)return;const s=top();if(!s)return;s.d[ds.f]=t.value;if(ds.live)paint()});
-document.addEventListener('change',async e=>{if(e.target.id!=='imgIn'||!e.target.files[0])return;const s=top();if(!S.assets){toast('Image upload isn’t available here');return}toast('Uploading image…');
+document.addEventListener('input',e=>{const t=e.target,ds=t.dataset||{};if(ds.ob){S.ob[ds.ob]=t.value;return}if(ds.in&&S.intake){S.intake[ds.in]=t.value;saveIntakeDraftSoon();return}if(ds.inq&&S.intake){S.intake.q[ds.inq]=t.value;saveIntakeDraftSoon();return}if(!ds.f)return;const s=top();if(!s)return;s.d[ds.f]=t.value;if(ds.live)paint()});
+let idT;function saveIntakeDraftSoon(){clearTimeout(idT);idT=setTimeout(saveIntakeDraft,800)}
+document.addEventListener('change',async e=>{if(e.target.id==='docIn'&&e.target.files.length){await addDocs(e.target.files);e.target.value='';return}if(e.target.id!=='imgIn'||!e.target.files[0])return;const s=top();if(!S.assets){toast('Image upload isn’t available here');return}toast('Uploading image…');
  try{const r=await S.assets.upload(e.target.files[0]);if(!r)throw 0;s.d.img=r.url;s.d.type='image';s.d.parsed=true;s.d.title=s.d.title||String(s.d.text||'').slice(0,60)||'Reference image';s.d.body=s.d.body||s.d.text||'';paint()}catch(err){toast('Couldn’t upload the image')}});
 
 /* secretary: scheduled check-ins with buttons, a background heartbeat, and what happens when you answer */
@@ -622,11 +820,11 @@ async function doReschedule(){if(!LN||!AR().length)return;
 function snooze(min,o){if(!LN)return;LN.schedule({notifications:[{...o,id:1900+Math.floor(Math.random()*90),schedule:{at:new Date(Date.now()+min*60000),allowWhileIdle:true},channelId:'madar',smallIcon:'ic_stat_madar',autoCancel:true}]}).catch(()=>{})}
 function setHab(id,val){const w=clone(wk()),d=today();w.habits=w.habits||{};w.habits[d]={...(w.habits[d]||{}),[id]:val};put('w_'+w.week,w)}
 function onNotif(action,input,x){S.lastOpen=Date.now();const k=x&&x.k;
- if(action==='tap'){if(k==='evening'){S.sheets=[];open({t:'ask',mode:'tomorrow'})}else{S.view='today';S.sheets=[];paint()}return}
+ if(action==='tap'){if(k==='evening'){S.sheets=[];open({t:'talk'});voiceStart('talk',x=>talkSend(x,'tomorrow'))}else{S.view='today';S.sheets=[];paint()}return}
  if(k==='morning'&&action==='plan'){S.view='today';S.sheets=[];paint();ACT.plan()}
  if(k==='checkin'&&A(x.areaId)){if(action==='h1'){logH(x.areaId,1,'Check-in');toast('1 h logged to '+A(x.areaId).name)}if(action==='h05'){logH(x.areaId,0.5,'Check-in');toast('30 min logged to '+A(x.areaId).name)}}
  if(k==='water'){const v={w3:3,w6:6,w8:8}[action];if(v){setHab('water',v);toast('Water updated')}}
- if(k==='evening'){if(action==='reply'&&String(input||'').trim()){S.sheets=[];open({t:'ask',mode:'tomorrow'});const s=top();s.d.text=String(input);paint();ACT.agent()}
+ if(k==='evening'){if(action==='reply'&&String(input||'').trim()){S.sheets=[];open({t:'talk'});talkSend(String(input),'tomorrow')}
   else if(action==='later')snooze(30,{title:'What’s on tomorrow?',body:'Tell me your plan for tomorrow.',actionTypeId:'EVENING',extra:{k:'evening'}})}
  if(k==='bed'){if(action==='sleep'){setHab('sleep',true);toast('Good night')}else if(action==='later')snooze(10,{title:'Time to wind down',body:'Ten minutes are up.',actionTypeId:'BED',extra:{k:'bed'}})}}
 let syT;function syncRunner(){if(!BR)return;clearTimeout(syT);syT=setTimeout(()=>{const c=sch();
@@ -646,6 +844,10 @@ async function nativeInit(){document.documentElement.style.setProperty('--sat','
  await refreshPerms();reschedule();syncRunner();checkRunner()}
 async function refreshPerms(){try{S.perm.notif=(await LN.checkPermissions()).display}catch(e){}try{S.perm.exact=(await LN.checkExactNotificationSetting()).exact_alarm}catch(e){}try{S.perm.battery=(await MSYS.batteryStatus()).ignoring}catch(e){}paint()}
 
+async function addDocs(files){const I=S.intake;let total=I.files.reduce((x,f)=>x+f.size,0);
+ for(const f of Array.from(files).slice(0,8)){try{if(f.type==='application/pdf'){if(f.size>9e6){toast(f.name+' is too large (9 MB max)');continue}const d=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});I.files.push({name:f.name,pdf:true,data:d,size:f.size});total+=f.size}
+  else if(String(f.type).startsWith('image/')){const d=(await compress(f)).split(',')[1];I.files.push({name:f.name,pdf:false,data:d,size:Math.round(d.length*0.75)})}}catch(e){toast('Couldn’t read '+f.name)}}
+ if(total>20e6)toast('That’s a lot of documents. Madar may need a while.');paint()}
 /* start */
 (function(){try{const raw=loc('madar.v1');if(raw)S.docs=JSON.parse(raw);else{const sd=window.MADAR_SEED||{};S.docs={};Object.entries(sd).forEach(([k,v])=>{S.docs[k]={...v,id:k}});setLoc('madar.v1',JSON.stringify(S.docs))}}catch(e){S.docs={}}
  S.sample=(loc('madar.key')||'').trim()?AIX:null;S.assets=ASSETS;S.dict=SR?{}:null;S.status='ready';S.anim=true;paint();
