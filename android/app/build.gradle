@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.hamza.madar"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode (project.findProperty("madarVersionCode") ?: "1").toInteger()
-        versionName (project.findProperty("madarVersionName") ?: "0.1.0")
+        versionCode = Integer.parseInt((project.findProperty("madarVersionCode") ?: "1").toString())
+        versionName = (project.findProperty("madarVersionName") ?: "0.1.0").toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
