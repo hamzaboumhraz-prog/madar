@@ -37,7 +37,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease --no-daemon --stacktrace \
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
             -PmadarVersionCode=${{ github.run_number }} \
             -PmadarVersionName=0.1.${{ github.run_number }} 2>&1 | tee build.log
 
