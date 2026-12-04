@@ -37,7 +37,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease --no-daemon \
+          ./gradlew assembleRelease --no-daemon --stacktrace \
             -PmadarVersionCode=${{ github.run_number }} \
             -PmadarVersionName=0.1.${{ github.run_number }} 2>&1 | tee build.log
 
@@ -45,7 +45,7 @@ jobs:
         if: failure()
         working-directory: android
         run: |
-          MSG=$(grep -E "error|Error|FAILURE|What went wrong|wrong:|>|Could not|failed|requires|Unsupported|incompatible" build.log | grep -v "^\s*at " | tail -60 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          MSG=$( (grep -n -E "Where:|Build file|line: |Caused by|What went wrong|> Task .*FAILED|error:|e: " build.log | head -40; grep -E "^> " build.log | head -10) | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::error title=Gradle::${MSG}"
 
       - name: Name the APK
