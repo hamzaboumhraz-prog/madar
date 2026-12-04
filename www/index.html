@@ -126,6 +126,7 @@ textarea.f{min-height:120px;resize:vertical;line-height:1.5}
 <div id="sheet"></div>
 <div id="toast" role="status"></div>
 <nav class="tabs" id="tabs"></nav>
+<script src="capacitor.js"></script>
 <script src="seed.js"></script>
 <script>
 {
@@ -514,7 +515,7 @@ function sSettings(s){const d=s.d,hs=st().habits||[],fe=FE(),c=sch(),pp=st().peo
  <div class="li flat"><span class="cap" style="flex:1">${keyOn?'Madar’s brain is on. The key stays on this phone.':'Create a key in the Claude Console, then paste it here.'}</span><button class="lnk" style="font-size:15px" data-a="openu" data-u="https://platform.claude.com/settings/keys">Console</button></div></div></section>
  <section class="sec"><h2 style="padding:0 4px">Phone</h2><div class="list">${perm(pr.notif==='granted','Notifications','pNotif')}${perm(pr.exact==='granted','Exact timing for check-ins','pExact')}${perm(pr.battery===true,'Run in the background','pBattery')}</div><p class="cap" style="padding:0 4px">Allow all three so Madar can reach you on time, even when the app is closed.</p></section>
  <section class="sec"><h2 style="padding:0 4px">Secretary</h2><div class="list"><div class="li flat"><span style="flex:1">Proactive messages</span><button class="chip${c.on?' on':''}" data-a="schOn">${c.on?'On':'Off'}</button></div>${tm('morning','Morning brief')}${tm('check1','Check-in')}${tm('check2','Second check-in')}${tm('evening','Tomorrow’s plan')}${tm('bed','Bedtime')}${tm('quietEnd','Quiet until')}<div class="li flat"><span style="flex:1">Extra nudges a day, at most</span>${stepper('maxN','',c.maxNudges)}</div><button class="li flat" data-a="saveSch" style="color:var(--tint);font-weight:600">Save schedule</button></div></section>
- <section class="sec"><h2 style="padding:0 4px">Voice</h2><div class="seg">${[['ar-MA','Arabic'],['fr-FR','French'],['en-US','English']].map(([k,l])=>`<button class="${(st().lang||'ar-MA')===k?'on':''}" data-a="lang" data-v="${k}">${l}</button>`).join('')}</div></section>
+ <section class="sec"><h2 style="padding:0 4px">Voice</h2>${S.noVoice?'<p class="cap" style="padding:0 4px;color:var(--red)">Speech recognition isn’t available on this phone. Install or update the Google app, then reopen Madar.</p>':''}<div class="seg">${[['ar-MA','Arabic'],['fr-FR','French'],['en-US','English']].map(([k,l])=>`<button class="${(st().lang||'ar-MA')===k?'on':''}" data-a="lang" data-v="${k}">${l}</button>`).join('')}</div></section>
  <section class="sec"><h2 style="padding:0 4px">You</h2><div class="list"><div class="li flat"><input id="un" class="f" style="padding:0;background:none;box-shadow:none" data-f="uname" placeholder="Your name" value="${esc(d.uname)}"><button class="lnk b" data-a="setName">Save</button></div><div class="li flat"><span style="flex:1">Focus hours a week</span>${stepper('hours','',st().hours)}</div></div>
  <div class="card"><label class="cap" for="ab">About you, for Claude: your work, your goals, your artistic direction, how you like to be spoken to</label><textarea id="ab" class="f" style="background:var(--card2)" data-f="about">${esc(d.about||'')}</textarea><button class="btn sm" data-a="saveAbout">Save</button></div></section>
  <section class="sec"><h2 style="padding:0 4px">People</h2><div class="list">${pp.map(p=>`<div class="li flat"><span style="flex:1">${esc(p.name)}<br><span class="cap">${esc([p.role,p.phone].filter(Boolean).join(' · '))}</span></span><button class="lnk" style="font-size:15px;color:var(--red)" data-a="pDel" data-id="${esc(p.id)}">Remove</button></div>`).join('')}
@@ -641,6 +642,7 @@ async function nativeInit(){document.documentElement.style.setProperty('--sat','
  try{APP.addListener('resume',()=>{S.lastOpen=Date.now();syncRunner();checkRunner();refreshPerms()})}catch(e){}
  try{APP.addListener('backButton',()=>{if(S.sheets.length)ACT.close();else if(S.view!=='today')ACT.go({v:'today'});else APP.minimizeApp()})}catch(e){}
  try{S.ver=(await APP.getInfo()).version}catch(e){}
+ try{const a=await SR.available();if(!a||!a.available){S.dict=null;S.noVoice=true}}catch(e){}
  await refreshPerms();reschedule();syncRunner();checkRunner()}
 async function refreshPerms(){try{S.perm.notif=(await LN.checkPermissions()).display}catch(e){}try{S.perm.exact=(await LN.checkExactNotificationSetting()).exact_alarm}catch(e){}try{S.perm.battery=(await MSYS.batteryStatus()).ignoring}catch(e){}paint()}
 
