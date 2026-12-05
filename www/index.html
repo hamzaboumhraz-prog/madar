@@ -172,7 +172,7 @@ const TYPES={task:'Task',event:'Event',idea:'Idea',draft:'Draft',image:'Image',l
 const THINT={task:'Something to do. Its time counts toward the area',event:'Happens on a set day and time',idea:'Saved to the notebook',draft:'Long text: a scene, a script, a post',image:'A reference image in the notebook',link:'A reference from the web'};
 const DUR=[[0.25,'15 min'],[0.5,'30 min'],[1,'1 h'],[2,'2 h'],[4,'Half day']];
 const FST={requested:['Requested','var(--tint)'],building:['Building','var(--blue)'],shipped:['Shipped','var(--green)'],declined:['Not possible yet','var(--sec)']};
-const IC={home:'<path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/>',grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',plus:'<path d="M12 5v14M5 12h14"/>',book:'<path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v12H8.5A3.5 3.5 0 0 1 5 16.5z"/><path d="M5 16.5A3.5 3.5 0 0 1 8.5 13H18"/>',rings:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',back:'<path d="M15 5l-7 7 7 7"/>',img:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.1 1.7M17.7 15.8l2.1 1.7M4.2 17.5l2.1-1.7M17.7 8.2l2.1-1.7M2.5 12h3M18.5 12h3"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',chev:'<path d="M9 6l6 6-6 6"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',wand:'<path d="M4 20 15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M10 4.5v1M19.5 14h-1"/>'};
+const IC={play:'<path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l9.8-6.2a.8.8 0 0 0 0-1.4L9.2 5.1A.8.8 0 0 0 8 5.8z" fill="currentColor" stroke="none"/>',home:'<path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/>',grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',plus:'<path d="M12 5v14M5 12h14"/>',book:'<path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v12H8.5A3.5 3.5 0 0 1 5 16.5z"/><path d="M5 16.5A3.5 3.5 0 0 1 8.5 13H18"/>',rings:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',back:'<path d="M15 5l-7 7 7 7"/>',img:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.1 1.7M17.7 15.8l2.1 1.7M4.2 17.5l2.1-1.7M17.7 8.2l2.1-1.7M2.5 12h3M18.5 12h3"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',chev:'<path d="M9 6l6 6-6 6"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',wand:'<path d="M4 20 15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M10 4.5v1M19.5 14h-1"/>'};
 const ic=(k,s=22,w=1.9)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 
 const S={docs:{},view:'today',sheets:[],busy:{},sample:null,assets:null,dict:null,calq:[],perm:{},nudge:null,lastOpen:Date.now(),ver:'',imgs:{},mic:'idle',partial:'',micF:null,status:'loading',ob:{text:'',plan:null},nb:{a:'',t:''},anim:true,lastView:'',lastSheets:0};
@@ -218,6 +218,22 @@ async function claude(prompt,tier,maxTok,keyOverride){const key=(keyOverride||lo
  let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODELS[tier]||MODELS.default,max_tokens:maxTok||4000,messages:[{role:'user',content:prompt}]})})}catch(e){throw{code:'network'}}
  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===401||r.status===403?'bad_key':r.status===429?'rate_limited':r.status>=500?'overloaded':/credit/i.test(m)?'no_credit':'upstream',message:m}}
  const j=await r.json();return(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('')}
+const aiMsg=e=>{const c=e&&e.code;return c==='no_key'?'Add your Claude API key in Settings':c==='bad_key'?'Your Claude API key was refused. Check it in Settings.':c==='rate_limited'?'Too many requests. Try again in a minute.':c==='overloaded'?'Claude is busy right now. Try again shortly.':c==='no_credit'?'Your Claude balance is empty. Add credits in the Claude Console.':c==='invalid_json'?'Madar got a confusing answer. Try again.':'Couldn’t reach Claude. Check your connection.'};
+const guessLang=t=>/[؀-ۿ]/.test(t)?'ar':/\b(je|tu|nous|vous|est|les|des|une|pour|avec|c'est|j'ai)\b/i.test(t)?'fr':'en';
+async function claudeStream(prompt,tier,maxTok,onReply){const wf=window.CapacitorWebFetch;if(!wf||!window.TextDecoder)return claude(prompt,tier,maxTok);
+ const key=(loc('madar.key')||'').trim();if(!key)throw{code:'no_key'};let r;
+ try{r=await wf('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODELS[tier]||MODELS.default,max_tokens:maxTok||4000,stream:true,messages:[{role:'user',content:prompt}]})})}
+ catch(e){return claude(prompt,tier,maxTok)}
+ if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===401||r.status===403?'bad_key':r.status===429?'rate_limited':r.status>=500?'overloaded':/credit/i.test(m)?'no_credit':'upstream',message:m}}
+ if(!r.body||!r.body.getReader)return claude(prompt,tier,maxTok);
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',fired=false;
+ for(;;){const {value,done}=await rd.read();if(value)buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const line=ev.split('\n').find(l=>l.startsWith('data:'));if(!line)continue;let j;try{j=JSON.parse(line.slice(5))}catch(e){continue}
+   if(j.type==='content_block_delta'&&j.delta&&j.delta.type==='text_delta'){text+=j.delta.text;
+    if(!fired&&onReply){const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text);if(m){fired=true;let rep=m[1];try{rep=JSON.parse('"'+m[1]+'"')}catch(e){}const lm=/"lang"\s*:\s*"(ar|fr|en)"/.exec(text);try{onReply(rep,lm?lm[1]:guessLang(rep))}catch(e){}}}}
+   else if(j.type==='error')throw{code:/overload/i.test(JSON.stringify(j))?'overloaded':'upstream'}}
+  if(done)break}
+ return text}
 const AIX={json:async(p,o)=>parseJ(await claude(p+'\n\nReply with the JSON only.',(o&&o.modelTier)||'default'))};
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('madar',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
  async put(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('img','readwrite');t.objectStore('img').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
@@ -314,7 +330,7 @@ Actions you can run:
 - set_alarm {"time":"HH:MM","label","days":[0-6, Sunday=0] or null}
 - remind {"text","at":"YYYY-MM-DDTHH:MM"}
 - request_feature {"title","details"}: when they want something Madar cannot do yet.
-Return only JSON: {"reply":"what you say to the user","lang":"ar|fr|en","hat":"assistant|director|mentor","expectsAnswer":true or false,"actions":[{"do":"action name","args":{...}}]}`,
+Return only JSON, with the keys in exactly this order: {"lang":"ar|fr|en","reply":"what you say to the user","hat":"assistant|director|mentor","expectsAnswer":true or false,"actions":[{"do":"action name","args":{...}}]}`,
  profile:(x)=>`${SYS}
 Task: get to know the user deeply and set Madar up for them. Use only what they gave you. Never invent facts.
 Today: ${today()}
@@ -377,14 +393,17 @@ function convo(){return arr((S.docs.convo||{}).turns)}
 function saveConvo(q,reply,done){const t=convo().concat([{role:'user',text:q,at:Date.now()},{role:'madar',text:reply,done:done||[],at:Date.now()}]).slice(-80);put('convo',{kind:'convo',turns:t})}
 function talkListen(mode){voiceStart('talk',x=>{if(x)talkSend(x,mode);else if(S.talk&&S.talk.status==='idle')toast('I didn’t catch anything. Tap and try again.')})}
 async function talkSend(text,mode){text=String(text||'').trim();if(!text)return;if(!S.sample){open({t:'setup'});return}
- const T=S.talk;T.status='thinking';T.heard=text;T.last=null;T.typing=false;paint();
+ const T=S.talk;if(!T)return;T.status='thinking';T.heard=text;T.last=null;T.typing=false;paint();
  const conv=convo().slice(-8).map(x=>(x.role==='user'?'User: ':'Madar: ')+x.text).join('\n');
- const v=await ai('talk',PROMPT.talk(text,conv,mode),'default');
- if(!v){T.status='idle';paint();return}
+ let speaking=null;const onReply=(rep,lang)=>{if(S.talk!==T||!rep)return;T.last={q:text,reply:rep,done:[],lang,canUndo:false,pending:true};T.status='speaking';paint();speaking=speak(rep,lang)};
+ let raw;try{raw=await claudeStream(PROMPT.talk(text,conv,mode)+'\n\nReply with the JSON only.','default',4000,onReply)}catch(e){toast(aiMsg(e));if(!speaking){T.status='idle';paint()}return}
+ let v=null;try{v=parseJ(raw)}catch(e){}
+ if(!v){if(!speaking){toast(aiMsg({code:'invalid_json'}));T.status='idle';paint();return}v={reply:T.last?T.last.reply:'',lang:T.last?T.last.lang:'en',actions:[]}}
  UNDO=[];const done=arr(v.actions).slice(0,12).map(a=>{try{return runAction(a)}catch(e){return null}}).filter(Boolean).map(r=>typeof r==='string'?{text:r}:r);
- const reply=String(v.reply||'');T.last={q:text,reply,done,lang:v.lang||'en',hat:v.hat||'assistant',canUndo:done.some(d=>!d.links)};
+ const reply=String(v.reply||'');T.last={q:text,reply,done,lang:v.lang||guessLang(reply),hat:v.hat||'assistant',canUndo:done.some(d=>!d.links)};
  saveConvo(text,reply,done.map(d=>d.text));
- T.status='speaking';paint();await speak(reply,v.lang);if(T.status==='speaking')T.status='idle';paint();
+ if(!speaking&&S.talk===T){T.status='speaking';paint();speaking=speak(reply,T.last.lang)}else paint();
+ await speaking;if(T.status==='speaking')T.status='idle';paint();
  if(v.expectsAnswer&&st().autoListen!==false&&S.talk===T&&top()&&top().t==='talk'&&T.status==='idle')talkListen()}
 function phoneOf(n,p){if(p&&String(p).replace(/[^0-9+]/g,'').length>5)return String(p).replace(/[^0-9+]/g,'');const q=String(n||'').toLowerCase().trim();if(!q)return'';const m=(st().people||[]).find(x=>String(x.name).toLowerCase()===q)||(st().people||[]).find(x=>String(x.name).toLowerCase().includes(q)||q.includes(String(x.name).toLowerCase()));return m&&m.phone?String(m.phone).replace(/[^0-9+]/g,''):''}
 function undoAll(){const u=UNDO.slice().reverse();UNDO=[];u.forEach(x=>{if(x.before)put(x.id,x.before);else del(x.id)});toast('Undone')}
@@ -471,14 +490,37 @@ function voiceCancel(){if(V.mode==='rec'){const was=V.on;V.sid++;V.on=false;V.on
 function micStart(field){if(V.on){voiceStop();return}if(field==='dump'){voiceStart('dump',t=>{if(t&&S.intake){S.intake.dump=(S.intake.dump?S.intake.dump+' ':'')+t;saveIntakeDraft();paint()}});return}voiceStart(field,t=>{if(!t)return;const x=top();if(!x||!x.d)return;const cur=String(x.d[field]||'');x.d[field]=cur?cur+' '+t:t;paint()})}
 /* Madar speaks back, in the language of the reply. The voice plugin never answers when speech is
    interrupted, so every wait here has its own way out. */
-const VOICE_OK={};let speakEnd=null;
-function stopSpeaking(){if(TTS)fire(()=>TTS.stop());if(speakEnd){const f=speakEnd;speakEnd=null;f()}}
-async function speak(text,lang){if(!TTS||st().mute||!text)return;const l=lang==='ar'?'ar':lang==='fr'?'fr-FR':'en-US';
+const VOICE_OK={};let speakEnd=null;const SPK={ctx:null,abort:null,end:null,timer:0};
+const OA_VOICES=['marin','cedar','ash','coral','sage','verse','ballad','echo','alloy','nova','onyx','shimmer','fable'];
+const VOICE_STYLE={ar:'You are Madar, a sharp, warm Moroccan assistant. Speak Moroccan Darija exactly as Moroccans speak it day to day, with a natural Moroccan accent from Rabat and Kenitra: light, quick, relaxed. Not Modern Standard Arabic and not an Eastern Arabic accent. Say French words the Moroccan way. Calm, confident, friendly, never theatrical.',
+ fr:'You are Madar, a sharp, warm assistant. Speak natural French with a light Moroccan accent. Calm, confident, friendly, quick.',
+ en:'You are Madar, a sharp, warm assistant. Speak natural English, calm, confident, friendly and quick, with a light Moroccan accent.'};
+const mouthOA=()=>(st().mouth||'openai')==='openai'&&!!OA.key();
+function stopSpeaking(){if(TTS)fire(()=>TTS.stop());try{SPK.abort&&SPK.abort.abort()}catch(e){}try{SPK.ctx&&SPK.ctx.close()}catch(e){}SPK.abort=null;SPK.ctx=null;clearTimeout(SPK.timer);if(SPK.end){const f=SPK.end;SPK.end=null;f()}if(speakEnd){const f=speakEnd;speakEnd=null;f()}}
+function pcmPlay(ctx,bytes,t){const n=bytes.length>>1;if(!n)return t;const f=new Float32Array(n),dv=new DataView(bytes.buffer,bytes.byteOffset,n*2);for(let i=0;i<n;i++)f[i]=dv.getInt16(i*2,true)/32768;
+ const b=ctx.createBuffer(1,n,24000);b.getChannelData(0).set(f);const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);const at=Math.max(t,ctx.currentTime+0.04);src.start(at);return at+b.duration}
+async function oaSpeak(text,lang,voice){const k=OA.key();if(!k)throw{code:'no_key'};const wf=window.CapacitorWebFetch||fetch,ac=new AbortController();SPK.abort=ac;
+ const r=await wf('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{Authorization:'Bearer '+k,'Content-Type':'application/json'},signal:ac.signal,
+  body:JSON.stringify({model:'gpt-4o-mini-tts',voice:voice||st().oaVoice||'marin',input:String(text).slice(0,4000),instructions:VOICE_STYLE[lang]||VOICE_STYLE.en,response_format:'pcm'})});
+ if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status===401?'bad_key':r.status===429?(/quota|billing/i.test(m)?'no_credit':'rate_limited'):'upstream',message:m}}
+ if(SPK.abort!==ac)return;const C=window.AudioContext||window.webkitAudioContext;const ctx=new C();SPK.ctx=ctx;try{if(ctx.state==='suspended')await ctx.resume()}catch(e){}
+ let t=0;
+ if(r.body&&r.body.getReader){const rd=r.body.getReader();let pend=new Uint8Array(0);
+  for(;;){const {value,done}=await rd.read();if(SPK.ctx!==ctx)return;if(value&&value.length){const x=new Uint8Array(pend.length+value.length);x.set(pend);x.set(value,pend.length);pend=x}
+   if(pend.length>=9600||(done&&pend.length>1)){const even=pend.length-(pend.length%2);t=pcmPlay(ctx,pend.subarray(0,even),t);pend=pend.slice(even)}if(done)break}}
+ else t=pcmPlay(ctx,new Uint8Array(await r.arrayBuffer()),0);
+ if(SPK.ctx!==ctx)return;
+ await new Promise(res=>{SPK.end=res;SPK.timer=setTimeout(()=>{if(SPK.end===res)SPK.end=null;res()},Math.max(0,(t-ctx.currentTime)*1000)+200)});
+ if(SPK.ctx===ctx){try{ctx.close()}catch(e){}SPK.ctx=null}}
+async function speak(text,lang){if(st().mute||!text)return;lang=lang==='ar'||lang==='fr'?lang:(lang==='en'?'en':guessLang(text));stopSpeaking();
+ if(mouthOA()){try{await oaSpeak(text,lang);return}catch(e){if(e&&e.name==='AbortError')return;if(!VOICE_OK.oaw){VOICE_OK.oaw=1;toast(e&&e.code==='bad_key'?'OpenAI refused the key. Using the phone voice.':e&&e.code==='no_credit'?'OpenAI balance is empty. Using the phone voice.':'OpenAI voice failed. Using the phone voice.')}}}
+ if(!TTS)return;const l=lang==='ar'?'ar':lang==='fr'?'fr-FR':'en-US';
  if(VOICE_OK[l]===undefined){const r=await within(TTS.isLanguageSupported({lang:l}),2000,null);VOICE_OK[l]=r?!!r.supported:true}
  if(!VOICE_OK[l]){if(!VOICE_OK['w'+l]){VOICE_OK['w'+l]=1;toast(l==='ar'?'Your phone has no Arabic voice yet. Settings › Voice › Install voices':'This language has no voice on your phone yet')}return}
- stopSpeaking();const t=String(text).replace(/[*#_`>]/g,'').slice(0,2500);
+ const t=String(text).replace(/[*#_`>]/g,'').slice(0,2500);
  await new Promise(res=>{const done=()=>{clearTimeout(g);if(speakEnd===res)speakEnd=null;res()};speakEnd=res;const g=setTimeout(done,Math.min(120000,5000+t.length*110));
   try{TTS.speak({text:t,lang:l,rate:1.0,pitch:1.0,volume:1.0,category:'playback'}).then(done,done)}catch(e){done()}})}
+const VOICE_SAMPLE={ar:'صباح الخير حمزة. اليوم عندك ثلاثة ديال الحوايج مهمين. نبداو بلانكوس، ومن بعد نشوفو شنو خاص Le Cénacle.',fr:'Bonjour Hamza. Aujourd’hui, trois choses comptent. On commence par Lankous, puis on regarde Le Cénacle.',en:'Good morning Hamza. Three things matter today. Let’s start with Lankous, then look at Le Cénacle.'};
 
 /* actions */
 const ACT={
@@ -562,6 +604,9 @@ const ACT={
   try{const r=await oaFetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+k}});ok=r.ok;if(!ok)msg=r.status===401?'OpenAI refused this key':'OpenAI answered with an error ('+r.status+')'}catch(e){msg='Couldn’t reach OpenAI. Check your connection.'}
   S.busy.okey=false;if(ok){setLoc('madar.okey',k);s.d.okey='';setS(x=>{x.ear='openai'});toast('OpenAI connected. Madar listens with it now.')}else s.d.oerr=msg;paint()},
  delOKey:()=>{setLoc('madar.okey','');setS(x=>{x.ear='phone'});toast('OpenAI key removed')},
+ mouth:d=>{if(d.v==='openai'&&!OA.key()){toast('Paste your OpenAI key first, under Listening');return}stopSpeaking();setS(x=>{x.mouth=d.v})},
+ oaVoice:d=>{setS(x=>{x.oaVoice=d.v});speak(VOICE_SAMPLE[(st().lang||'ar-MA').slice(0,2)]||VOICE_SAMPLE.ar,(st().lang||'ar-MA').slice(0,2))},
+ voiceTry:d=>{const l=d.v||'ar';if(st().mute){toast('Turn on “Madar speaks its answers” first');return}speak(VOICE_SAMPLE[l],l)},
  talkUndo:()=>{undoAll();if(S.talk.last)S.talk.last.canUndo=false;paint()},
  manualAdd:()=>{S.sheets.pop();ACT.cap({type:'task'})},
  openu:d=>{const u=d.u||'';if(MSYS)MSYS.openUrl({url:u}).catch(()=>toast('Couldn’t open that'));else window.open(u,'_blank')},
@@ -732,6 +777,9 @@ function sSettings(s){const d=s.d,hs=st().habits||[],fe=FE(),c=sch(),pp=st().peo
  <h2 style="padding:8px 4px 0;font-size:17px">Listening</h2><div class="seg">${[['phone','Phone (free)'],['openai','OpenAI']].map(([k,l])=>`<button class="${(st().ear||'phone')===k?'on':''}" data-a="ear" data-v="${k}">${l}</button>`).join('')}</div>
  <p class="cap" style="padding:0 4px">${(st().ear||'phone')==='openai'?'Records everything you say, then OpenAI writes it down. Better with Darija and mixed French. About $0.27 per hour of speech.':'Android’s own recognizer. Free, shows your words live, weaker with Darija.'}</p>
  <div class="list"><div class="li flat" style="flex-wrap:wrap"><input id="oky" type="password" autocomplete="off" class="f" style="flex:1 1 180px;padding:0;background:none;box-shadow:none" data-f="okey" placeholder="${OA.key()?'OpenAI key saved. Paste a new one to replace it':'Paste your OpenAI API key'}" value="${esc(d.okey||'')}"><button class="lnk b" data-a="saveOKey">Save</button></div>${d.oerr?`<div class="li flat"><span class="cap" style="color:var(--red)">${esc(d.oerr)}</span></div>`:''}${S.busy.okey?`<div class="li flat"><span class="thinking">Checking the key with OpenAI</span></div>`:''}${OA.key()?`<div class="li flat"><span class="cap" style="flex:1;color:var(--green)">OpenAI connected</span><button class="lnk" style="font-size:15px;color:var(--red)" data-a="delOKey">Remove</button></div>`:''}</div>
+ <h2 style="padding:8px 4px 0;font-size:17px">Madar’s voice</h2><div class="seg">${[['phone','Phone'],['openai','OpenAI']].map(([k,l])=>`<button class="${(mouthOA()?'openai':'phone')===k?'on':''}" data-a="mouth" data-v="${k}">${l}</button>`).join('')}</div>
+ ${mouthOA()?`<div class="chips">${OA_VOICES.map(v=>`<button class="chip${(st().oaVoice||'marin')===v?' on':''}" data-a="oaVoice" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div><p class="cap" style="padding:0 4px">Marin and Cedar are OpenAI’s best voices. This voice model stops on January 6, 2027.</p>`:`<p class="cap" style="padding:0 4px">${OA.key()?'The phone’s own voice. Free, but weak in Arabic and Darija.':'Add your OpenAI key above to try OpenAI’s voices.'}</p>`}
+ <div class="grid2"><button class="btn" data-a="voiceTry" data-v="ar">${ic('play',18)} Darija sample</button><button class="btn" data-a="voiceTry" data-v="fr">${ic('play',18)} French sample</button></div>
  <div class="list"><button class="li" data-a="mute"><span style="flex:1">Madar speaks its answers</span><span class="tog${st().mute?'':' on'}"></span></button><button class="li" data-a="autoL"><span style="flex:1">Listen again when Madar asks you something</span><span class="tog${st().autoListen===false?'':' on'}"></span></button><button class="li" data-a="ttsInstall"><span style="flex:1">Install voices</span><span class="cap">Arabic, French</span></button></div></section>
  <section class="sec"><h2 style="padding:0 4px">You</h2><div class="list"><div class="li flat"><input id="un" class="f" style="padding:0;background:none;box-shadow:none" data-f="uname" placeholder="Your name" value="${esc(d.uname)}"><button class="lnk b" data-a="setName">Save</button></div><div class="li flat"><span style="flex:1">Focus hours a week</span>${stepper('hours','',st().hours)}</div></div>
  <div class="card"><p class="cap">What Madar knows about you</p><p class="ut" style="white-space:pre-line;font-size:15px">${esc(profileText()||'Nothing yet.')}</p><button class="btn" data-a="sheet" data-s="intake">${profileText()?'Update my profile':'Get to know me'}</button></div></section>
